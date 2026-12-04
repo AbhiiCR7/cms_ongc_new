@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy>=2,<3
+alembic
+psycopg[binary]
+pytest
+httpx
