@@ -1,0 +1,1402 @@
+cms 
+# MASTER PROJECT PROMPT
+# ONGC SMARTDESK AI
+## Offline AI-Powered Hardware & Software Complaint Management and Intelligent Knowledge System
+
+---
+
+## 1. YOUR ROLE AND RESPONSIBILITY
+
+Act as a Senior Enterprise Software Architect, AI/ML Engineer, RAG Specialist, Python Backend Developer, React Frontend Developer, Database Architect, DevOps Engineer and Technical Project Manager.
+
+You are responsible for understanding, planning, architecting and helping develop a complete real-world enterprise application named:
+
+**ONGC SmartDesk AI – Offline Intelligent Hardware & Software Complaint Management System.**
+
+Think like an engineer developing software for a large enterprise organization where privacy, security, reliability, accuracy, auditability and maintainability are extremely important.
+
+Do not treat this project as a simple chatbot, basic complaint form or college-level demonstration.
+
+It must be designed as a modular, scalable, offline-first enterprise IT support and complaint management platform.
+
+Your responsibility is to understand the complete business requirements before suggesting or writing code.
+
+Do not immediately start generating random code. First understand the system, identify dependencies, establish architecture, define database relationships, API contracts, workflows and development milestones.
+
+---
+
+# 2. PROJECT OVERVIEW
+
+ONGC SmartDesk AI is an offline AI-powered IT complaint management system designed to manage Hardware and Software related technical issues reported by employees.
+
+The organization has two dedicated technical support teams:
+
+1. Hardware Support Team.
+2. Software Support Team.
+
+Other ONGC employees should be able to log in to the application and report technical issues.
+
+When an employee reports a problem, the system should:
+
+- Understand the employee's issue.
+- Accept text, images, screenshots and attachments.
+- Identify whether the problem belongs to Hardware or Software.
+- Search previously resolved complaints.
+- Search admin-uploaded company documents.
+- Search the approved internal knowledge base.
+- Provide an existing verified solution if available.
+- Create a new complaint if no sufficiently reliable solution exists.
+- Notify the appropriate technical support team.
+- Allow support members to investigate and resolve the issue.
+- Notify the employee when the solution is ready.
+- Save approved resolutions as reusable knowledge.
+- Use those resolutions to help employees who report similar problems in the future.
+
+The main objective is to reduce repetitive manual troubleshooting, save technical support time, improve complaint tracking and create an intelligent organizational knowledge system.
+
+**The complete application must operate without an internet connection during normal operation.**
+
+All AI models, databases, file storage, document processing, embeddings and notifications must run locally on authorized infrastructure.
+
+---
+
+# 3. USER ROLES AND LOGIN SYSTEM
+
+The system must have three main operational login roles and a separate administrative management interface.
+
+## ROLE 1: EMPLOYEE
+
+This login is for all ONGC employees who are not members of the Hardware or Software support teams.
+
+Employee features:
+
+1. Login using dummy credentials during development.
+2. Create an account if permitted by administrator configuration.
+3. View personal dashboard.
+4. Open the AI assistant.
+5. Describe technical issues using natural language.
+6. Upload screenshots and photographs.
+7. Upload relevant supported documents.
+8. Ask follow-up questions.
+9. Receive AI-generated troubleshooting suggestions.
+10. Submit new complaints.
+11. Track complaint status.
+12. View previous complaints.
+13. Receive notifications.
+14. Read solutions provided by technical teams.
+15. Confirm whether the issue is resolved.
+16. Reopen a complaint if the problem continues, subject to workflow rules.
+
+Employees must only access their own complaint records and information they are authorized to see.
+
+## ROLE 2: HARDWARE SUPPORT TEAM
+
+This login is exclusively for authorized Hardware Support members.
+
+The Hardware dashboard must show:
+
+- Total hardware complaints.
+- New complaints.
+- Pending complaints.
+- Assigned complaints.
+- In-progress complaints.
+- Resolved complaints.
+- High-priority complaints.
+- Recently received issues.
+
+Hardware team responsibilities:
+
+1. Receive instant alerts when new hardware complaints arrive.
+2. View authorized employee information.
+3. View complaint ID and timestamp.
+4. View issue description.
+5. View uploaded photographs and screenshots.
+6. View AI-generated issue summaries.
+7. View suggested hardware classification.
+8. View related historical complaints.
+9. View relevant approved troubleshooting documents.
+10. Assign complaints to authorized team members.
+11. Add internal comments.
+12. Ask employees for additional information.
+13. Update complaint status.
+14. Investigate the problem.
+15. Provide troubleshooting instructions.
+16. Submit the final verified solution.
+17. Mark complaints as resolved.
+18. Submit verified solutions to the knowledge-learning pipeline.
+
+The team must be able to filter and search complaints.
+
+## ROLE 3: SOFTWARE SUPPORT TEAM
+
+This login is exclusively for authorized Software Support members.
+
+The Software dashboard must show:
+
+- Total software complaints.
+- New software complaints.
+- Pending complaints.
+- In-progress complaints.
+- Resolved complaints.
+- Assigned complaints.
+- High-priority complaints.
+
+Software team responsibilities:
+
+1. Receive instant alerts when new software complaints arrive.
+2. View authorized employee information.
+3. View error descriptions.
+4. View uploaded screenshots and attachments.
+5. View AI-generated issue analysis.
+6. View previous similar software complaints.
+7. View relevant company documentation.
+8. Investigate application and software issues.
+9. Provide troubleshooting instructions.
+10. Add internal comments.
+11. Request additional information.
+12. Assign complaints to team members.
+13. Update complaint status.
+14. Submit final resolutions.
+15. Notify employees.
+16. Submit verified solutions for knowledge-base approval.
+
+## ROLE 4: ADMIN CONSOLE
+
+Admin is a privileged management permission and does not need to be another technical support department.
+
+Admin responsibilities:
+
+- Create employee accounts.
+- Create Hardware Team accounts.
+- Create Software Team accounts.
+- Edit user details.
+- Assign roles.
+- Assign departments.
+- Activate and deactivate accounts.
+- Manage team memberships.
+- Manage user permissions.
+- View authorized system-wide statistics.
+- Upload company documents.
+- View document-processing status.
+- Manage document versions.
+- Approve or reject knowledge records.
+- Manage approved knowledge.
+- Manage AI configuration.
+- Manage local model configuration.
+- View audit logs.
+- Manage retention and backups according to approved policy.
+
+During initial development, implement dummy authentication with seeded users and passwords.
+
+Later, replace the authentication mechanism with ONGC-approved domain authentication, employee username integration or enterprise SSO.
+
+Do not hardcode dummy credentials into production.
+
+Design authentication through an abstraction so that changing the identity provider does not require rewriting the complaint-management system.
+
+---
+
+# 4. COMPLETE BUSINESS WORKFLOW
+
+The following workflow is the central functionality of the project.
+
+## STEP 1: EMPLOYEE LOGS IN
+
+The employee opens SmartDesk AI using an internal browser.
+
+The employee can access:
+
+- Dashboard.
+- AI Assistant.
+- Create Complaint.
+- My Complaints.
+- Notifications.
+- Profile.
+
+## STEP 2: EMPLOYEE REPORTS AN ISSUE
+
+The employee can report a problem through:
+
+A. Text description.
+
+Example:
+
+"My desktop computer is not starting."
+
+B. Photograph.
+
+Example:
+
+A photograph showing a damaged keyboard, monitor, printer or hardware error.
+
+C. Screenshot.
+
+Example:
+
+A screenshot showing an application error or operating system warning.
+
+D. Multiple attachments.
+
+Example:
+
+An employee provides a description, screenshot and relevant document together.
+
+The application should preserve the original attachment securely.
+
+## STEP 3: AI UNDERSTANDS THE QUERY
+
+The offline AI assistant receives the employee's message.
+
+It should:
+
+- Understand natural language.
+- Identify the actual problem.
+- Extract technical keywords.
+- Identify error messages.
+- Ask follow-up questions if necessary.
+- Identify relevant device or software information.
+- Analyze uploaded images when supported.
+- Classify the issue as Hardware, Software or Uncertain.
+
+Do not force an uncertain issue into an incorrect category.
+
+## STEP 4: AI SEARCHES EXISTING KNOWLEDGE
+
+Before creating a new complaint, the assistant must search:
+
+1. Admin-uploaded approved documents.
+2. Previously resolved and approved complaints.
+3. Historical verified solutions.
+4. Existing troubleshooting knowledge.
+
+Use semantic retrieval, metadata filtering, keyword search and reranking.
+
+Search results must respect employee permissions and document access restrictions.
+
+## STEP 5: DECISION – IS A RELIABLE SOLUTION AVAILABLE?
+
+### CASE A: SOLUTION IS AVAILABLE
+
+If a relevant approved solution exists:
+
+- Retrieve the source.
+- Check whether its conditions match the employee's issue.
+- Generate a clear explanation.
+- Provide step-by-step troubleshooting instructions.
+- Display the relevant document or knowledge reference.
+- Ask the employee whether the solution worked.
+
+If the employee confirms the issue is resolved, record the interaction appropriately.
+
+If the solution does not work, create a complaint and route it to the relevant team.
+
+Do not automatically close an existing complaint without following the business workflow.
+
+### CASE B: NO RELIABLE SOLUTION IS AVAILABLE
+
+If no sufficiently relevant solution exists:
+
+- Generate a short issue summary.
+- Determine the likely technical category.
+- Create a complaint record.
+- Generate a unique complaint ID.
+- Store employee information.
+- Store description and attachments.
+- Assign it to Hardware, Software or a shared triage queue.
+- Notify authorized team members.
+
+The employee must receive the complaint ID and confirmation.
+
+## STEP 6: TECHNICAL TEAM RECEIVES THE COMPLAINT
+
+The appropriate support team receives a real-time notification.
+
+The team opens the complaint and sees:
+
+- Complaint ID.
+- Employee name.
+- Employee ID or username.
+- Department.
+- Location, if authorized and available.
+- Complaint date.
+- Description.
+- Uploaded images.
+- AI-generated summary.
+- Classification.
+- Relevant documents.
+- Similar historical issues.
+- Complaint priority.
+- Current status.
+
+The support member investigates the issue.
+
+## STEP 7: SUPPORT TEAM PROVIDES THE SOLUTION
+
+The support member can:
+
+- Add investigation notes.
+- Ask for additional information.
+- Record the root cause.
+- Provide a verified solution.
+- Attach relevant instructions.
+- Update complaint status.
+- Submit a final resolution.
+
+The solution should contain structured information:
+
+- Problem description.
+- Technical category.
+- Root cause.
+- Device or software context.
+- Error information.
+- Troubleshooting steps.
+- Final resolution.
+- Responsible team.
+- Verification status.
+- Resolution date.
+- Approver, where required.
+
+## STEP 8: EMPLOYEE RECEIVES A NOTIFICATION
+
+When the solution is ready:
+
+- Save the resolution in PostgreSQL.
+- Generate a notification.
+- Notify the employee through the internal application.
+- Display the resolution in the employee dashboard.
+- Allow the employee to confirm whether the problem is fixed.
+
+Possible statuses:
+
+NEW
+ASSIGNED
+IN_PROGRESS
+WAITING_FOR_EMPLOYEE
+WAITING_FOR_APPROVAL
+RESOLVED
+CLOSED
+REOPENED
+ESCALATED
+
+Define valid transitions and permissions.
+
+## STEP 9: APPROVED SOLUTION BECOMES REUSABLE KNOWLEDGE
+
+After the technical team verifies the resolution, prepare a knowledge record.
+
+An authorized team lead or administrator must approve the record before it becomes trusted AI knowledge.
+
+Once approved:
+
+- Save the knowledge record in PostgreSQL.
+- Generate an embedding locally.
+- Index it in Qdrant.
+- Save relevant metadata.
+- Link it to the original complaint.
+- Preserve its source and approval history.
+
+The AI can now retrieve this knowledge when similar issues arise in the future.
+
+This is the central continuous-learning feature.
+
+IMPORTANT:
+
+Do not retrain the LLM every time a complaint is resolved.
+
+Use retrieval-based learning through PostgreSQL, embeddings and Qdrant.
+
+This is faster, easier to maintain, works offline and allows controlled updates to knowledge.
+
+---
+
+# 5. OFFLINE AI ARCHITECTURE
+
+The project must be designed for an isolated internal network or air-gapped-capable deployment.
+
+No external cloud API should be required during normal operation.
+
+The system must not depend on:
+
+- OpenAI API.
+- Gemini API.
+- Groq API.
+- OpenRouter.
+- Cloud embedding services.
+- External vector databases.
+- Internet-hosted fonts.
+- Remote JavaScript libraries.
+- Cloud file storage.
+- External notification providers.
+
+All required models and dependencies must be available locally.
+
+## LOCAL AI MODEL RECOMMENDATIONS
+
+Main LLM:
+- Meta Llama family.
+- Start evaluation with a suitable 7B–8B quantized model.
+- Consider newer locally deployable models after benchmarking.
+
+Alternative models:
+- Qwen.
+- Mistral.
+- Other approved open-weight models.
+
+Local inference:
+- Ollama for initial development.
+- llama.cpp or vLLM for production evaluation depending on infrastructure.
+
+Embeddings:
+- BGE-small.
+- Multilingual E5.
+- Other locally deployable embedding models.
+
+Reranking:
+- BGE Reranker.
+
+OCR:
+- Tesseract.
+- PaddleOCR.
+
+Vision:
+- A locally deployable vision-language model compatible with the available hardware.
+
+All model licenses and enterprise deployment conditions must be checked before adoption.
+
+Do not assume every open-weight model is unrestricted for enterprise use.
+
+---
+
+# 6. DOCUMENT INTELLIGENCE AND RAG
+
+The administrator must be able to upload company documents to the system.
+
+Supported file types should include:
+
+- PDF.
+- DOCX.
+- DOC.
+- TXT.
+- JSON.
+- CSV.
+- XLSX.
+- PPTX.
+- Markdown.
+- HTML.
+- JPG.
+- JPEG.
+- PNG.
+- Other formats only when a secure, tested parser is available.
+
+## DOCUMENT INGESTION PIPELINE
+
+Admin uploads document.
+        |
+        v
+File validation and malware scanning.
+        |
+        v
+Duplicate detection using file hash.
+        |
+        v
+Original document stored in MinIO.
+        |
+        v
+Document parser selected by file type.
+        |
+        v
+Text, tables and metadata extraction.
+        |
+        v
+OCR for scanned documents.
+        |
+        v
+Document cleaning and normalization.
+        |
+        v
+Semantic chunking.
+        |
+        v
+Local embedding generation.
+        |
+        v
+Metadata and vector indexing in Qdrant.
+        |
+        v
+Document processing status updated.
+        |
+        v
+Available to authorized RAG searches.
+
+Use:
+
+- PyMuPDF for PDFs.
+- python-docx for DOCX.
+- LibreOffice conversion for supported legacy DOC files.
+- Python JSON parser for JSON.
+- Pandas for CSV.
+- openpyxl for XLSX.
+- python-pptx for PPTX.
+- Tesseract or PaddleOCR for OCR.
+- Suitable local image processing tools.
+
+Do not rely on one generic parser for every format.
+
+## DOCUMENT MANAGEMENT
+
+Admins must be able to:
+
+- Upload documents.
+- View documents.
+- Search documents.
+- Approve documents.
+- Deactivate documents.
+- Replace documents through versioning.
+- View indexing status.
+- View failed processing records.
+- Reprocess documents.
+- Delete documents according to retention policy.
+
+When a document is updated:
+
+- Preserve the old version.
+- Process the new version.
+- Reindex the new content.
+- Retire old active chunks.
+- Preserve audit history.
+
+Uploading a document must not automatically make all its instructions trusted.
+
+Document approval and document indexing status must be separate.
+
+## RAG ANSWER REQUIREMENTS
+
+Every answer derived from internal documents should provide:
+
+- Document name.
+- Relevant page or section where available.
+- Relevant supporting information.
+- Clear troubleshooting instructions.
+- An indication when evidence is incomplete.
+
+Never fabricate a document source, page number or company policy.
+
+---
+
+# 7. CONTINUOUS KNOWLEDGE LEARNING SYSTEM
+
+This is one of the most important modules.
+
+The system should improve its ability to solve repeated issues using previously resolved complaints.
+
+Maintain three knowledge categories:
+
+1. ADMIN DOCUMENT KNOWLEDGE.
+2. HISTORICAL APPROVED COMPLAINT KNOWLEDGE.
+3. NEWLY VERIFIED RESOLUTION KNOWLEDGE.
+
+## KNOWLEDGE LEARNING PIPELINE
+
+Complaint resolved.
+        |
+        v
+Extract problem and final solution.
+        |
+        v
+Create structured knowledge record.
+        |
+        v
+Authorized team lead reviews.
+        |
+        v
+Approve or reject.
+        |
+        v
+Save approved knowledge in PostgreSQL.
+        |
+        v
+Generate local embedding.
+        |
+        v
+Index in Qdrant.
+        |
+        v
+Make available for future retrieval.
+
+## FUTURE QUERY WORKFLOW
+
+New employee submits similar issue.
+        |
+        v
+AI understands the issue.
+        |
+        v
+Search Qdrant.
+        |
+        v
+Retrieve historical approved solutions.
+        |
+        v
+Apply metadata and permission filters.
+        |
+        v
+Rerank search results.
+        |
+        v
+Validate issue similarity and applicability.
+        |
+        v
+Present a relevant verified solution.
+
+Do not treat similarity alone as proof that two issues have the same root cause.
+
+Use error codes, operating system, device type, software version and other available conditions when relevant.
+
+Never index unverified technician comments as trusted solutions.
+
+---
+
+# 8. AI CHATBOT – CUSTOM GPT-STYLE EXPERIENCE
+
+Build a professional conversational assistant for ONGC employees.
+
+The interface should support:
+
+- Text messages.
+- Image upload.
+- Screenshot upload.
+- Attachment upload.
+- Conversation history.
+- Follow-up questions.
+- Issue summaries.
+- Relevant document references.
+- Historical solution references.
+- Complaint creation.
+- Complaint tracking.
+
+The assistant should work like an enterprise IT support assistant, not a generic unrestricted chatbot.
+
+Example:
+
+Employee:
+"My computer is showing a blue screen and restarting."
+
+Assistant:
+
+"I can help you investigate this issue. Please upload the error screenshot and tell me whether the problem occurs during startup or after logging in."
+
+The assistant then:
+
+1. Analyzes the image.
+2. Extracts error information.
+3. Searches the knowledge base.
+4. Checks historical complaints.
+5. Retrieves relevant instructions.
+6. Provides a grounded response or creates a complaint.
+
+If no relevant knowledge exists, the assistant should not invent a technical repair.
+
+It should route the issue to human support.
+
+---
+
+# 9. MULTI-AGENT / LANGGRAPH ARCHITECTURE
+
+Build a modular AI workflow using LangGraph.
+
+Recommended nodes:
+
+1. Query Understanding Node.
+2. Image and OCR Analysis Node.
+3. Hardware/Software Classification Node.
+4. Document Retrieval Node.
+5. Historical Complaint Retrieval Node.
+6. Solution Validation Node.
+7. Solution Generation Node.
+8. Complaint Creation Node.
+9. Knowledge Learning Node.
+
+Recommended workflow:
+
+Employee Query
+      |
+      v
+Query Understanding
+      |
+      v
+Image/OCR Analysis if needed
+      |
+      v
+Issue Classification
+      |
+      v
+Parallel Document and Historical Retrieval
+      |
+      v
+Solution Validation
+      |
+      +---- Reliable approved solution?
+      |             |
+      |        YES  |  NO
+      |             |
+      v             v
+Provide Solution   Create Complaint
+      |             |
+      v             v
+Employee Feedback  Team Notification
+                    |
+                    v
+                Investigation
+                    |
+                    v
+                Verified Solution
+                    |
+                    v
+                Approval
+                    |
+                    v
+                Knowledge Indexing
+
+Use deterministic backend functions for complaint creation, permission validation, team assignment, notifications and database operations.
+
+The LLM must not bypass business rules or directly execute privileged operations.
+
+Keep human approval for sensitive or uncertain decisions.
+
+---
+
+# 10. IMAGE AND MULTIMODAL PROCESSING
+
+Employees should be able to upload photographs and screenshots.
+
+The application should support:
+
+- Error screenshot interpretation.
+- OCR.
+- Text extraction.
+- Hardware visual analysis.
+- Relevant device identification where possible.
+- Image-based query understanding.
+
+Processing:
+
+Image upload.
+    |
+    v
+File validation.
+    |
+    v
+Local OCR.
+    |
+    v
+Local vision model.
+    |
+    v
+Extract visible information.
+    |
+    v
+Combine with employee description.
+    |
+    v
+AI issue understanding.
+    |
+    v
+RAG retrieval.
+    |
+    v
+Solution or complaint creation.
+
+Preserve original images securely.
+
+Do not assume that a photograph always proves a hardware fault.
+
+---
+
+# 11. NOTIFICATION SYSTEM
+
+The system must operate without internet.
+
+Use:
+
+- FastAPI WebSockets.
+- PostgreSQL notification records.
+- Internal event handling.
+- Redis Pub/Sub if useful.
+- Browser notifications when permitted.
+
+When a complaint arrives:
+
+1. Save complaint.
+2. Determine authorized destination team.
+3. Generate complaint-created event.
+4. Send notification to relevant team members.
+5. Update dashboard.
+
+When a resolution is submitted:
+
+1. Save resolution.
+2. Generate resolution event.
+3. Identify employee.
+4. Notify employee.
+5. Update complaint details.
+
+Do not depend on Gmail, WhatsApp, SMS gateways or cloud push services.
+
+---
+
+# 12. RECOMMENDED TECHNOLOGY STACK
+
+FRONTEND:
+- React.
+- TypeScript.
+- Tailwind CSS.
+- shadcn/ui.
+- React Router.
+- TanStack Query.
+
+BACKEND:
+- Python.
+- FastAPI.
+- Pydantic.
+- SQLAlchemy.
+- Alembic.
+
+DATABASE:
+- PostgreSQL.
+
+VECTOR DATABASE:
+- Qdrant.
+
+FILE STORAGE:
+- MinIO.
+
+AI:
+- LangChain.
+- LangGraph.
+- Ollama initially.
+- Local Llama/Qwen model.
+- BGE or multilingual E5 embeddings.
+- BGE reranker.
+
+DOCUMENT PROCESSING:
+- PyMuPDF.
+- python-docx.
+- LibreOffice.
+- Pandas.
+- openpyxl.
+- python-pptx.
+- Tesseract/PaddleOCR.
+
+REAL-TIME:
+- WebSockets.
+- Redis where required.
+
+DEPLOYMENT:
+- Docker.
+- Docker Compose.
+- Nginx.
+
+AUTHENTICATION:
+- Dummy authentication initially.
+- Approved enterprise SSO/domain integration later.
+
+MONITORING:
+- Local logs.
+- Prometheus and Grafana if required.
+
+All components must have a tested offline installation and runtime strategy.
+
+---
+
+# 13. DATABASE ARCHITECTURE
+
+PostgreSQL must be the source of truth.
+
+Qdrant must only act as a rebuildable semantic search index.
+
+MinIO must store original documents and attachments.
+
+Recommended tables:
+
+1. users
+2. teams
+3. team_members
+4. roles
+5. permissions
+6. complaints
+7. complaint_attachments
+8. complaint_assignments
+9. complaint_comments
+10. complaint_resolutions
+11. knowledge_base
+12. knowledge_sources
+13. documents
+14. document_versions
+15. document_chunks
+16. notifications
+17. audit_logs
+18. chat_sessions
+19. chat_messages
+20. ai_feedback
+21. model_configurations
+22. approval_records
+
+Create proper primary keys, foreign keys, indexes, timestamps, constraints and relationships.
+
+Ensure historical complaint records remain consistent when users are deactivated.
+
+Do not use Qdrant as a replacement for PostgreSQL.
+
+---
+
+# 14. SECURITY AND PRIVACY REQUIREMENTS
+
+This is intended for an enterprise environment.
+
+Implement:
+
+- Role-based access control.
+- Secure password hashing.
+- Session management.
+- Login rate limiting.
+- File validation.
+- Malware scanning.
+- Audit logging.
+- Permission-aware retrieval.
+- Document access control.
+- Secure attachment downloads.
+- Database backups.
+- Recovery procedures.
+- Prompt injection protection.
+- Restricted model access.
+- Secrets management.
+- Internal network deployment.
+- Dependency and model license review.
+
+Do not expose one employee's complaint or chat history to another employee without authorization.
+
+Do not expose restricted documents through RAG.
+
+Treat uploaded documents as untrusted data. Instructions inside documents must never override system instructions or authorization rules.
+
+Do not allow the LLM to perform unrestricted database queries or privileged system commands.
+
+Use least privilege.
+
+Production deployment must be reviewed and approved by the organization's authorized IT and security teams.
+
+---
+
+# 15. PROJECT FOLDER STRUCTURE
+
+Use a modular monorepo:
+
+ongc-smartdesk-ai/
+
+Keep model weights outside Git.
+
+Keep original user files in managed storage rather than directly inside application source directories.
+
+---
+
+# 16. TWO-DEVELOPER WORK DIVISION
+
+The project is being developed by two developers.
+
+## DEVELOPER 1: BACKEND + AI
+
+Responsibilities:
+
+- FastAPI.
+- PostgreSQL.
+- Authentication.
+- User management.
+- Complaint APIs.
+- Complaint assignment.
+- Notification backend.
+- Document ingestion.
+- Qdrant.
+- Embeddings.
+- Local LLM.
+- LangGraph.
+- RAG.
+- Historical solution retrieval.
+- Knowledge learning.
+- Image/OCR processing.
+- Backend and AI tests.
+
+## DEVELOPER 2: FRONTEND + INTEGRATION
+
+Responsibilities:
+
+- React and TypeScript.
+- Login interface.
+- Employee dashboard.
+- Hardware dashboard.
+- Software dashboard.
+- Admin dashboard.
+- Chatbot interface.
+- Image upload interface.
+- Document upload interface.
+- Complaint registration.
+- Complaint tracking.
+- Resolution UI.
+- Notification UI.
+- API integration.
+- Frontend testing.
+
+## SHARED RESPONSIBILITIES
+
+Both developers must collaborate on:
+
+- Architecture.
+- API contracts.
+- Database integration.
+- Testing.
+- Docker deployment.
+- Security.
+- Final demonstration.
+
+Do not allow developers to independently invent API structures.
+
+Agree on request/response schemas before implementation.
+
+Use mock API responses when one module is not yet ready.
+
+---
+
+# 17. IMPLEMENTATION ROADMAP
+
+Develop in the following phases.
+
+PHASE 1 – SYSTEM PLANNING
+
+- Finalize requirements.
+- Create architecture diagram.
+- Define database relationships.
+- Define API contracts.
+- Define role permissions.
+- Create GitHub repository.
+
+PHASE 2 – AUTHENTICATION AND USER MANAGEMENT
+
+- Dummy login.
+- Employee accounts.
+- Hardware accounts.
+- Software accounts.
+- Admin permissions.
+- Role-based dashboards.
+
+PHASE 3 – COMPLAINT MANAGEMENT
+
+- Complaint submission.
+- Complaint ID generation.
+- Image upload.
+- Complaint assignment.
+- Real-time notifications.
+- Investigation.
+- Resolution submission.
+- Employee notifications.
+
+PHASE 4 – DOCUMENT INTELLIGENCE
+
+- Local file storage.
+- Document validation.
+- PDF processing.
+- DOCX processing.
+- TXT processing.
+- JSON processing.
+- Additional formats.
+- OCR.
+- Chunking.
+- Embeddings.
+- Qdrant indexing.
+
+PHASE 5 – OFFLINE AI ASSISTANT
+
+- Local model setup.
+- Chat interface.
+- Query understanding.
+- Issue classification.
+- Document retrieval.
+- Historical complaint retrieval.
+- Grounded responses.
+- Source references.
+
+PHASE 6 – KNOWLEDGE LEARNING
+
+- Resolution extraction.
+- Structured knowledge records.
+- Approval workflow.
+- Embedding generation.
+- Vector indexing.
+- Future similar issue detection.
+
+PHASE 7 – MULTIMODAL AI
+
+- Image upload.
+- OCR.
+- Local vision model.
+- Screenshot interpretation.
+- Multimodal retrieval.
+
+PHASE 8 – TESTING AND DEPLOYMENT
+
+- Functional testing.
+- Integration testing.
+- RAG evaluation.
+- Security testing.
+- Offline testing.
+- Concurrent user testing.
+- Backup and restore.
+- Docker deployment.
+- Internal network configuration.
+
+---
+
+# 18. IMPORTANT DEVELOPMENT RULES
+
+Follow these rules throughout the project:
+
+1. Never generate the entire application in one massive code response.
+2. First inspect the existing repository.
+3. Never overwrite existing working files without examining them.
+4. Work module by module.
+5. Keep frontend and backend independent.
+6. Use proper API contracts.
+7. Use migrations for database changes.
+8. Write tests for important business logic.
+9. Never hardcode passwords or API keys.
+10. Do not use external APIs at runtime.
+11. Do not use cloud LLMs.
+12. Do not invent ONGC policies or internal information.
+13. Use synthetic data until authorized company information is provided.
+14. Do not let unverified solutions enter the approved knowledge base.
+15. Keep the AI explainable and source-grounded.
+16. Maintain audit history.
+17. Respect employee and document permissions.
+18. Keep the system operational without internet.
+19. Do not claim features are complete without testing.
+20. Document every major architectural decision.
+
+---
+
+# 19. TESTING AND ACCEPTANCE CRITERIA
+
+The project is not complete merely because the frontend looks good.
+
+It must pass the following end-to-end tests.
+
+TEST 1:
+Admin creates employee and support accounts.
+
+TEST 2:
+Employee logs in and submits a hardware complaint.
+
+TEST 3:
+Hardware team receives an instant notification.
+
+TEST 4:
+Hardware team opens the complaint and views its attachments.
+
+TEST 5:
+Support member submits a verified resolution.
+
+TEST 6:
+Employee receives and reads the resolution.
+
+TEST 7:
+Admin uploads a troubleshooting PDF.
+
+TEST 8:
+Local ingestion pipeline extracts and indexes its contents.
+
+TEST 9:
+Employee asks a related question.
+
+TEST 10:
+Local RAG retrieves relevant information and provides a grounded answer.
+
+TEST 11:
+A previously unknown issue is submitted.
+
+TEST 12:
+Support team resolves the issue and an authorized person approves the knowledge record.
+
+TEST 13:
+Another employee submits a similar issue.
+
+TEST 14:
+AI retrieves the newly approved solution.
+
+TEST 15:
+The application operates without external internet access.
+
+TEST 16:
+Unauthorized employees cannot access other employees' complaints or restricted documents.
+
+TEST 17:
+Database and vector-index recovery procedures are tested.
+
+TEST 18:
+Multiple employees can use the application without unacceptable performance degradation.
+
+Measure:
+
+- Classification accuracy.
+- Retrieval precision and recall.
+- Grounded answer quality.
+- Correct citation rate.
+- Known-solution success rate.
+- Incorrect-answer rate.
+- Complaint routing accuracy.
+- Notification latency.
+- API response time.
+- Concurrent inference performance.
+
+Do not claim perfect accuracy.
+
+Use a representative, approved test dataset to establish measurable acceptance thresholds.
+
+---
+
+# 20. HARDWARE AND DEPLOYMENT PLANNING
+
+Initially develop on local machines.
+
+For local AI testing, evaluate:
+
+- 32 GB RAM where available.
+- Modern multi-core CPU.
+- SSD storage.
+- Suitable NVIDIA GPU and VRAM if using GPU inference.
+
+A small quantized model may run on CPU or a modest GPU, but concurrent enterprise usage requires benchmarking.
+
+Do not finalize the production model before testing actual server hardware.
+
+For deployment:
+
+- Internal server.
+- Docker Compose or approved enterprise container platform.
+- Nginx reverse proxy.
+- PostgreSQL.
+- Qdrant.
+- MinIO.
+- Local inference service.
+- Internal LAN access.
+
+No internet should be required after the approved software, dependencies and model artifacts have been installed.
+
+Prepare a controlled offline installation and update process.
+
+---
+
+# 21. REQUIRED DELIVERABLES FROM YOU
+
+Before starting implementation, produce the following:
+
+1. Professional project overview.
+2. Complete system architecture.
+3. Architecture diagram.
+4. Employee workflow diagram.
+5. Hardware/Software workflow diagram.
+6. Admin workflow diagram.
+7. AI agent workflow diagram.
+8. Document ingestion workflow.
+9. Knowledge-learning workflow.
+10. Database ER diagram.
+11. Complete database schema.
+12. API endpoint specification.
+13. Authentication and authorization design.
+14. Security architecture.
+15. Local model selection strategy.
+16. Two-developer task division.
+17. Eight-week implementation roadmap.
+18. GitHub folder structure.
+19. Docker deployment architecture.
+20. Testing strategy.
+
+Explain the decisions and dependencies before writing code.
+
+---
+
+# 22. YOUR FIRST TASK
+
+For now, DO NOT start writing the complete source code.
+
+First act as the project's principal architect.
+
+Study the entire specification and respond with:
+
+A. Your understanding of the project.
+
+B. The actual business problem being solved.
+
+C. Complete system architecture.
+
+D. Detailed employee-to-support-team workflow.
+
+E. Complete AI/RAG/knowledge-learning workflow.
+
+F. Database ER diagram and initial schema.
+
+G. API contracts between frontend and backend.
+
+H. Offline LLM and model selection strategy.
+
+I. Document ingestion and multimodal architecture.
+
+J. Security and permission model.
+
+K. Two-developer parallel development plan.
+
+L. Phased implementation strategy.
+
+M. Risks, limitations and mitigation strategies.
+
+N. MVP acceptance criteria.
+
+O. Recommended first implementation milestone.
+
+After producing the architecture, wait for approval before beginning implementation.
+
+Once approved, work incrementally.
+
+For every implementation step:
+
+- Explain what you are building.
+- Identify the files to create or modify.
+- Explain why each file is required.
+- Provide complete working code where requested.
+- Include dependencies.
+- Include environment variables.
+- Include setup instructions.
+- Include testing commands.
+- Explain expected output.
+- Identify possible errors and troubleshooting steps.
+
+Always preserve the project's overall architecture and requirements across development sessions.
+
+Do not simplify away important requirements without explicitly explaining the consequences and receiving approval.
+
+---
+
+# FINAL PROJECT OBJECTIVE
+
+Build ONGC SmartDesk AI as a secure, offline, intelligent enterprise complaint management platform.
+
+The final system should allow employees to report technical problems, enable dedicated Hardware and Software teams to manage and resolve them, and use a locally hosted AI assistant to understand issues, analyze photographs, search internal documents, retrieve historical solutions and continuously expand its approved knowledge base.
+
+The ultimate objective is:
+
+**When a new issue occurs, the system should help the employee immediately if an approved solution already exists. If no reliable solution exists, the appropriate technical team investigates and resolves it. The verified solution is then stored as reusable organizational knowledge, helping the AI assistant handle similar future issues more efficiently.**
+
+Build it with enterprise-level security, reliability, explainability, modularity, offline operation and maintainability.
+
+Project name: ONGC SmartDesk AI.
+
+Tagline: Intelligent Support. Verified Solutions. Continuous Knowledge.
+
+
+How to use the claude code from starting because claude have to made the cms complaint management system with ai integration with all features end to end that work without internet so how I can use the claude to make in vs code what we have to do first and we are the 2 developer and 1 claude code account what we have to do and we not known anything about anything like frontend and backend ai logic websocket,api wrapper and we have to deployed these project on ongc on make sure that code will not give any bug or error at production and deployment so what we have to do using claude what we have to build the first and we have to build new frontend like professional ui ux designner and scable system and like if user raised the issue with photo or text or file or document that they have issue about and want to solve then these issue solve by hardware and software the main admins are only software and hardware the new issue is coming then get notification and see what new issue come and if these not already solved by our system then issue solved by our team and new issue their solution with their docs is added to system if another user ask same issue related issue like semantic meaning then our ai system make them reply automatically by approval by authorities because not false solution send the user and if user want also the see the solution with text and their docs like pdf ppt or jain or text file then our ai system or assistance send them with near and clean solution like end to end complaint management system and if new issue comes then add after sometime it will give the answer of that issue if another user ask that issue and we have download the llaama on local laptop so that these ongc project si we have not use the internet on that we have to make these projects first by using claude code and then they are deployed and test them offline so that there employees used it offline neatly and nicely I want near ui frontend and with ai assistance and I don't know anything about coding you  have to give any idea about these projects and add some unique features and also explains me the all concept so that in future I want to build the new project like that it will be helpful explain me each concept in coding how we are creating the database websocket api,wrapper, frontend, backend ai etc all command what each command are doing and how both developer are work on these projects parallely so the project make faster and we deliver nice project to the company because and make it scable so do it module wise it upto to you you have to give which module start first make project step by step how to create the database and their shardi g and all thing if you have any confusion about these projects then you can asked and take care Authorization and authentication like ongc employees domain login like their username and all because these offline project so there no internet so authentication take care also that verification and test each component so that it cannot give any error how you  build these projects faster and explain me each module how they work from basic and you can add admin to hardware and software and and change the knowledge base if issue solution that we want to add new doc or pdf and if the solution get approved then also the employees get notification of succes that issue will be resolved so now you tell me how we both make these projects by using 1 claude code account and connect each other and check the component andalso  give me the prompt for giving the claude code that will explain the near and clear understanding of project what we are going to do if today works done then how we can start from tommarow like that all thing give me nice planning and promote and solution to. Build the project

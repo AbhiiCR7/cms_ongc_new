@@ -1,0 +1,27 @@
+# SmartDesk AI
+
+Offline AI complaint management system (pilot). Start with `docs/PROGRESS.md`.
+
+## Branches
+| Branch | Use |
+|---|---|
+| `main` | Shared, working version |
+| `dev-backend` | Developer A |
+| `dev-frontend` | Developer B |
+
+## First-time setup (PowerShell)
+Needs: Git, uv, Docker Desktop, Ollama, Tesseract (English + Hindi).
+
+1. Copy `.env.example` to `.env` and set your own database password.
+2. `docker compose up -d --wait`
+3. `cd backend`
+4. `uv venv --python 3.13 .venv`
+5. `uv pip install --python .venv\Scripts\python.exe -r requirements.lock.txt`
+6. `.venv\Scripts\python -m pytest`
+7. `.venv\Scripts\python -m scripts.check_setup`
+8. `.venv\Scripts\python -m uvicorn app.main:app --reload`
+9. Open http://127.0.0.1:8000/api/health
+
+Models: `ollama pull llama3.1:8b` and `ollama pull bge-m3`.
+
+Steps 3 to 9 apply to branches that contain the `backend` folder.
