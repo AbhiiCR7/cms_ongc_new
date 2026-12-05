@@ -17,7 +17,8 @@ Needs: Git, uv, Docker Desktop, Ollama, Tesseract (English + Hindi).
 3. `cd backend`
 4. `uv venv --python 3.13 .venv`
 5. `uv pip install --python .venv\Scripts\python.exe -r requirements.lock.txt`
-6. `.venv\Scripts\python -m pytest`
+6. `.venv\Scripts\python -m alembic upgrade head`, set `SEED_PASSWORD` in `.env`,
+   then `.venv\Scripts\python -m scripts.seed` and `.venv\Scripts\python -m pytest`
 7. `.venv\Scripts\python -m scripts.check_setup`
 8. `.venv\Scripts\python -m uvicorn app.main:app --reload`
 9. Open http://127.0.0.1:8000/api/health

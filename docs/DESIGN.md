@@ -9,6 +9,14 @@ FastAPI: auth | tickets | files | notifications | knowledge | ai
 PostgreSQL+pgvector   uploads folder   ai_client.py --> Ollama
 ```
 
+## Existing system (from a screenshot, not stored in this repository)
+"CMS - Complaint management system" portal for SPIC and G&G users.
+Menu: Home, New Issue, Search, Solutions, Report, Contact Us, About, Docs.
+Home: search by type or text with start and end date, "New Issue" button, and a table:
+Issue_ID, User, Issue_Type, Complaint_Description, Status, Reported_on, Remark, Action_by.
+
+The new frontend keeps these words so users feel at home, with the chosen design below.
+
 ## Folders
 ```
 backend/app/        config, main; later one folder per module
@@ -19,7 +27,7 @@ docker-compose.yml  database
 ```
 
 ## Database tables (built day by day with Alembic)
-users, audit_log (day 2) · tickets, attachments, ticket_history (day 3) ·
+users, sessions, audit_log, issue_types, complaints (done, day 2) · attachments, history (day 3) ·
 comments (day 4) · notifications (day 5) · solutions, solution_versions,
 solution_files (day 6) · chunks with vector(1024), feedback (day 7) · ai_drafts (day 8)
 

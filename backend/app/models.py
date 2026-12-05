@@ -1,0 +1,146 @@
+"""Database tables as Python classes. Change them only together with a migration."""
+
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    MetaData,
+    String,
+    Text,
+    func,
+    true,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Role(StrEnum):
+    EMPLOYEE = "employee"
+    HARDWARE_ADMIN = "hardware_admin"
+    SOFTWARE_ADMIN = "software_admin"
+    APPROVER = "approver"
+    SUPER_ADMIN = "super_admin"
+
+
+class Team(StrEnum):
+    HARDWARE = "hardware"
+    SOFTWARE = "software"
+    UNCERTAIN = "uncertain"
+
+
+class Status(StrEnum):
+    NEW = "NEW"
+    ASSIGNED = "ASSIGNED"
+    IN_PROGRESS = "IN_PROGRESS"
+    WAITING_FOR_EMPLOYEE = "WAITING_FOR_EMPLOYEE"
+    RESOLVED = "RESOLVED"
+    CLOSED = "CLOSED"
+    REOPENED = "REOPENED"
+
+
+class Priority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+def one_of(column: str, values: type[StrEnum]) -> str:
+    allowed = ", ".join(f"'{v.value}'" for v in values)
+    return f"{column} IN ({allowed})"
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+        }
+    )
+
+
+def timestamp(**kwargs) -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), **kwargs)
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint(one_of("role", Role), name="role"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    full_name: Mapped[str] = mapped_column(String(100))
+    department: Mapped[str | None] = mapped_column(String(50))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20))
+    # Users are deactivated, never deleted, so old complaints keep their names.
+    active: Mapped[bool] = mapped_column(server_default=true())
+    created_at: Mapped[datetime] = timestamp()
+
+
+class UserSession(Base):
+    __tablename__ = "sessions"
+
+    # Only a hash of the cookie value is stored.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = timestamp()
+    last_seen_at: Mapped[datetime] = timestamp()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship()
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    at: Mapped[datetime] = timestamp(index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    actor_username: Mapped[str | None] = mapped_column(String(50), index=True)
+    action: Mapped[str] = mapped_column(String(50))
+    target_type: Mapped[str | None] = mapped_column(String(30))
+    target_id: Mapped[int | None]
+    detail: Mapped[dict | None] = mapped_column(JSONB)
+    ip: Mapped[str | None] = mapped_column(String(45))
+
+
+class IssueType(Base):
+    __tablename__ = "issue_types"
+    __table_args__ = (CheckConstraint(one_of("team", Team), name="team"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+    team: Mapped[str] = mapped_column(String(10))
+    active: Mapped[bool] = mapped_column(server_default=true())
+
+
+class Complaint(Base):
+    __tablename__ = "complaints"
+    __table_args__ = (
+        CheckConstraint(one_of("team", Team), name="team"),
+        CheckConstraint(one_of("status", Status), name="status"),
+        CheckConstraint(one_of("priority", Priority), name="priority"),
+        CheckConstraint("length(btrim(description)) > 0", name="description"),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)  # Issue_ID
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)  # User
+    issue_type_id: Mapped[int] = mapped_column(ForeignKey("issue_types.id"))  # Issue_Type
+    team: Mapped[str] = mapped_column(String(10), index=True)
+    description: Mapped[str] = mapped_column(Text)  # Complaint_Description
+    status: Mapped[str] = mapped_column(
+        String(25), server_default=Status.NEW.value, index=True
+    )
+    priority: Mapped[str] = mapped_column(String(10), server_default=Priority.MEDIUM.value)
+    reported_on: Mapped[datetime] = timestamp(index=True)  # Reported_on
+    updated_at: Mapped[datetime] = timestamp(onupdate=func.now())
+    resolved_on: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    remark: Mapped[str | None] = mapped_column(Text)  # Remark (action taken)
+    action_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # Action_by

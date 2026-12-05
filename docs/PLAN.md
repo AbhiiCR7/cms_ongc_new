@@ -8,15 +8,18 @@ Detailed explanations are in `SmartDesk_AI_10_Day_Plan.docx`.
 | 2 | Users, login, password hashing, role checks, audit log, seed users | Login screen, layout, route guards, user management | Five roles sign in; wrong role gets 403 |
 | 3 | Tickets, uploads, protected download, keyword classification | Employee home, issue form, My tickets, ticket detail | Files upload safely; no access to others' tickets |
 | 4 | Queue filters, assignment, status rules, comments, history | Admin queue, ticket controls, timeline | Forbidden status moves refused |
-| 5 | Saved + WebSocket notifications | Bell, live pop-ups, remove mock data | **Checkpoint 1**: full ticket flow |
+| 5 | Saved + WebSocket notifications, **Word report (date range)** | Bell, live pop-ups, **report screen**, remove mock data | **Checkpoint 1**: full ticket flow |
 | 6 | Solutions, versions, files, approval rules | Knowledge base, editor, approver screens | Self-approval refused |
 | 7 | AI wrapper, text extraction, OCR, embeddings, search | Search, related solutions, "Did this solve it?" | 24 of 30 test questions in top 3; unrelated ones return nothing |
-| 8 | Draft generation, draft approval, injection tests, suggestions API | AI side panel, suggestions while typing | **Checkpoint 2**: learning loop passes twice |
+| 8 | **Chat assistant**, draft generation, draft approval, injection tests, suggestions API | **Chat screen**, AI side panel | **Checkpoint 2**: learning loop passes twice |
 | 9 | Dashboard data, security review, load test, backup, Dockerfiles | Dashboard, UI states, accessibility, full Playwright, guides | No open critical or major bugs |
 | 10 | Offline images and models, install, backups, guide | Production build, LAN test, demo | Works with internet disconnected |
 
+## Added on Day 2 (from the existing system)
+Complaint columns, issue types, Word report with start and end date, chat assistant.
+
 ## Cut order if late
-Dashboard, suggestions while typing, image OCR, user management screen.
+Suggestions while typing, dashboard, image OCR, user management screen.
 Never cut: permissions, approval rules, upload checks, audit log, tests, backup.
 
 ## After the pilot

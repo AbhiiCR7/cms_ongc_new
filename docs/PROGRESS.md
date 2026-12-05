@@ -1,35 +1,37 @@
 # Progress diary
 
-## Day 1 (Developer A): NOT COMPLETE, database blocked
+## Day 1 (Developer A): done
+Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
+Docker could not start containers on the first day; it worked after the next restart.
 
-### Done
-- Private GitHub repository connected; branches `main`, `dev-backend`, `dev-frontend`
-- Shared docs, .gitignore, .env.example
-- uv virtual environment (Python 3.13), 36 packages, `backend/requirements.lock.txt`
-- Backend skeleton: `/api/health`, `/api/health/db`, settings, database module
-- Machine check script `backend/scripts/check_setup.py`
-- Database image `pgvector/pgvector:pg16` downloaded
+## Day 2 (Developer A): backend done
+- Migrations 0001 (users, sessions, audit_log) and 0002 (issue_types, complaints)
+- Login, logout, me; 5 roles; login limit; user management; issue type list
+- Fake users seeded in the local database
+- 53 tests passed (42 s; one earlier run took 7 minutes, cause unknown, not repeated)
+- Checked on a running server: all fake users sign in; only superadmin reaches /api/users
 
-### Test results
-- pytest: 4 passed, 2 failed (both need the running database)
-- Real server: /api/health 200; /api/health/db 503 (expected while database is down)
-- Machine check: Llama PASS (9.7 s short reply), Tesseract PASS (eng, hin),
-  Database FAIL, Embeddings FAIL (model not downloaded)
+### Developer B must know
+`docs/API.md` v0.2: "tickets" are now "complaints", fields follow the existing system,
+users have a department. Please review and agree.
 
-### Blockers
-1. Docker Desktop cannot start ANY container (they stay "Created"), including a
-   test container with no ports or volumes. A Docker Desktop restart did not help.
-   Next: restart the laptop, then `docker compose up -d --wait` and run pytest.
-2. `bge-m3` download stopped on request. Needed by Day 7.
+### Not done
+- Developer B: design choice, frontend project, login screen
+- `bge-m3` model (needed Day 7)
+- Merge `dev-backend` into `main`
 
-### Notes
-- `dev-backend` is not pushed until the database tests pass.
-- Another PostgreSQL uses port 5432; ours uses 5433.
-- llama3.1:8b runs on CPU, about 10 tokens/s.
+### Open questions
+1. Is the spelling "Geotoma" or "Geotomo"? What does CSSW stand for?
+2. Chat assistant: may it show an approved solution word for word at once, while any
+   newly written AI text still waits for admin approval? (Assumed until answered: yes,
+   but not built before this is confirmed.)
+3. Report: all users or SPIC only? (Assumed: optional department filter.)
+4. Must old complaints from the existing system be imported?
+5. What status words does the existing system use?
 
-### Waiting
-- Images of the existing CMS and the wanted database columns (before Day 2 tables)
-- Design choice A or B (Developer B)
+### Schedule risk
+Report and chat assistant were added to the 10 days. If late, drop suggestions while
+typing and the dashboard first.
 
-### First task next session
-Fix Docker, get all 6 tests green, push `dev-backend`.
+## First task next session
+Day 3: complaint create/list/view, uploads, protected download.

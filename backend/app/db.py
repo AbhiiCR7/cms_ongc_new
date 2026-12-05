@@ -1,7 +1,11 @@
 """Database connection. Only backend code talks to the database."""
 
+from collections.abc import Iterator
+
+from fastapi import Request
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.config import Settings
 
@@ -22,3 +26,9 @@ def database_is_up(engine: Engine) -> bool:
         return True
     except SQLAlchemyError:
         return False
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    """One database session per request. Uncommitted work is discarded."""
+    with Session(request.app.state.engine, expire_on_commit=False) as session:
+        yield session

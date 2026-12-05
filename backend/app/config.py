@@ -20,6 +20,15 @@ class Settings(BaseSettings):
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5433
 
+    session_hours: int = 8
+    session_idle_minutes: int = 60
+    # Set to true once the server uses HTTPS.
+    cookie_secure: bool = False
+    login_max_failures: int = 5
+    login_window_minutes: int = 15
+    # Password given to the fake demo users by scripts/seed.py
+    seed_password: SecretStr = SecretStr("")
+
     ollama_url: str = "http://127.0.0.1:11434"
     llm_model: str = "llama3.1:8b"
     embed_model: str = "bge-m3"

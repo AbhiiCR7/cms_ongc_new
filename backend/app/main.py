@@ -1,10 +1,16 @@
 """Entry point of the backend. Start with: uvicorn app.main:app --reload"""
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request
 
+from app import issue_types
+from app.auth import router as auth_router
+from app.auth.provider import LocalAuthProvider
 from app.config import Settings, settings
 from app.db import database_is_up, make_engine
+from app.errors import error_response, install_error_handlers
+from app.users import router as users_router
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def create_app(config: Settings = settings) -> FastAPI:
@@ -16,7 +22,20 @@ def create_app(config: Settings = settings) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if config.enable_api_docs else None,
     )
-    engine = make_engine(config)
+    app.state.settings = config
+    app.state.engine = make_engine(config)
+    app.state.auth_provider = LocalAuthProvider()
+    install_error_handlers(app)
+
+    @app.middleware("http")
+    async def require_app_header(request: Request, call_next):
+        # Another website cannot add this header, which blocks forged requests.
+        if (
+            request.method not in SAFE_METHODS
+            and request.headers.get("x-requested-with") != "smartdesk"
+        ):
+            return error_response(403, "missing_header", "Request not accepted.")
+        return await call_next(request)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -24,19 +43,14 @@ def create_app(config: Settings = settings) -> FastAPI:
 
     @app.get("/api/health/db")
     def health_db():
-        if database_is_up(engine):
+        if database_is_up(app.state.engine):
             return {"status": "ok"}
         # Never send the real error to the browser: it can reveal server details.
-        return JSONResponse(
-            status_code=503,
-            content={
-                "error": {
-                    "code": "database_unavailable",
-                    "message": "The database is not reachable.",
-                }
-            },
-        )
+        return error_response(503, "database_unavailable", "The database is not reachable.")
 
+    app.include_router(auth_router.router)
+    app.include_router(users_router.router)
+    app.include_router(issue_types.router)
     return app
 
 

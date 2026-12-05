@@ -45,8 +45,10 @@ Alembic · Ollama (`llama3.1:8b`, `bge-m3`) · Tesseract · WebSocket · pytest,
 ```
 docker compose up -d                      # start database (port 5433)
 cd backend
-py -3.13 -m venv .venv                    # first time only
-.venv\Scripts\python -m pip install -r requirements.txt
+uv venv --python 3.13 .venv               # first time only
+uv pip install --python .venv\Scripts\python.exe -r requirements.lock.txt
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python -m scripts.seed      # fake users, needs SEED_PASSWORD in .env
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
