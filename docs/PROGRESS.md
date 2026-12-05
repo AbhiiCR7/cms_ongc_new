@@ -11,13 +11,18 @@ Docker could not start containers on the first day; it worked after the next res
 - 53 tests passed (42 s; one earlier run took 7 minutes, cause unknown, not repeated)
 - Checked on a running server: all fake users sign in; only superadmin reaches /api/users
 
+### Installed after Day 2 (ready for later days)
+- `python-multipart` (uploads, Day 3), `python-docx` (report, Day 5), `bge-m3` (search, Day 7)
+- Machine check: all 4 pass (database, Llama 11.0 s, embeddings 0.85 same vs 0.44
+  unrelated, Tesseract). 53 tests passed after the installs.
+- Day 3 NOT started, on request.
+
 ### Developer B must know
 `docs/API.md` v0.2: "tickets" are now "complaints", fields follow the existing system,
 users have a department. Please review and agree.
 
 ### Not done
 - Developer B: design choice, frontend project, login screen
-- `bge-m3` model (needed Day 7)
 - Merge `dev-backend` into `main`
 
 ### Open questions
