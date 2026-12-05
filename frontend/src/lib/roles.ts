@@ -1,0 +1,17 @@
+import type { Role } from './api'
+
+export const ROLE_LABELS: Record<Role, string> = {
+  employee: 'Employee',
+  hardware_admin: 'Hardware admin',
+  software_admin: 'Software admin',
+  approver: 'Approver',
+  super_admin: 'Super admin',
+}
+
+export const HOME_PATH: Record<Role, string> = {
+  employee: '/home',
+  hardware_admin: '/queue',
+  software_admin: '/queue',
+  approver: '/approvals',
+  super_admin: '/users',
+}

@@ -21,7 +21,8 @@ The new frontend keeps these words so users feel at home, with the chosen design
 ```
 backend/app/        config, main; later one folder per module
 backend/tests/
-frontend/           created after the design choice
+frontend/src/       auth, components, lib, pages, theme.css
+frontend/e2e/       browser tests
 docs/               plan, API, design, progress, spec
 docker-compose.yml  database
 ```
@@ -85,7 +86,7 @@ Admin ticket
 | Small screens | Needs stacking | Needs scrolling tables |
 | Build effort | Medium | Medium |
 
-**Chosen:** not yet
+**Chosen:** A, "Calm Console" (built on Day 2). Colours and fonts: `frontend/src/theme.css`.
 
 ## Rules for either design
 - Colours, fonts and spacing live in one theme file. System fonts only (offline).

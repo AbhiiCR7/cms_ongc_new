@@ -4,7 +4,15 @@
 Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
 Docker could not start containers on the first day; it worked after the next restart.
 
-## Day 2 (Developer A): backend done
+## Day 2: done (backend and frontend)
+Frontend (built on `dev-frontend`, which now includes `dev-backend`):
+- Design A; Vite, React, TypeScript, Tailwind, React Router; shadcn-style components
+- Login, sidebar layout, role guards, super admin user management, profile, light/dark
+- 20 Playwright tests passed (own database `smartdesk_e2e`); 53 backend tests passed
+- Not tested: Edge/Firefox, screen readers, HTTPS, offline machine install
+- Report: `docs/Day2_Report.docx`
+
+### Backend details
 - Migrations 0001 (users, sessions, audit_log) and 0002 (issue_types, complaints)
 - Login, logout, me; 5 roles; login limit; user management; issue type list
 - Fake users seeded in the local database
@@ -22,8 +30,7 @@ Docker could not start containers on the first day; it worked after the next res
 users have a department. Please review and agree.
 
 ### Not done
-- Developer B: design choice, frontend project, login screen
-- Merge `dev-backend` into `main`
+- Merge `dev-frontend` into `main` (after both developers agree)
 
 ### Open questions
 1. Is the spelling "Geotoma" or "Geotomo"? What does CSSW stand for?

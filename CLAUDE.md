@@ -51,4 +51,9 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.lock.txt
 .venv\Scripts\python -m scripts.seed      # fake users, needs SEED_PASSWORD in .env
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --reload
+cd ..\frontend
+npm ci                                    # first time only
+npm run dev                               # http://localhost:5173
+npm run lint
+npm run e2e                               # browser tests, database must be running
 ```

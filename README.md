@@ -23,6 +23,14 @@ Needs: Git, uv, Docker Desktop, Ollama, Tesseract (English + Hindi).
 8. `.venv\Scripts\python -m uvicorn app.main:app --reload`
 9. Open http://127.0.0.1:8000/api/health
 
+## Frontend (second window)
+1. `cd frontend`
+2. `npm ci` and `npx playwright install chromium` (first time)
+3. `npm run dev`, then open http://localhost:5173
+4. Browser tests: `npm run e2e`
+
+Needs Node 22.22 or newer.
+
 Models: `ollama pull llama3.1:8b` and `ollama pull bge-m3`.
 
 Steps 3 to 9 apply to branches that contain the `backend` folder.
