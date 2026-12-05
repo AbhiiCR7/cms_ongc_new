@@ -6,3 +6,5 @@ alembic
 psycopg[binary]
 pytest
 httpx
+python-multipart
+python-docx

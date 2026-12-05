@@ -38,6 +38,8 @@ idna==3.21
     #   httpx
 iniconfig==2.3.1
     # via pytest
+lxml==6.2.1
+    # via python-docx
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
@@ -64,10 +66,14 @@ pygments==2.21.0
     # via pytest
 pytest==9.2.0
     # via -r requirements.txt
+python-docx==1.2.0
+    # via -r requirements.txt
 python-dotenv==1.2.4
     # via
     #   pydantic-settings
     #   uvicorn
+python-multipart==0.0.34
+    # via -r requirements.txt
 pyyaml==6.0.4
     # via uvicorn
 sqlalchemy==2.1.9
@@ -85,6 +91,7 @@ typing-extensions==4.16.0
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
+    #   python-docx
     #   sqlalchemy
     #   typing-inspection
 typing-inspection==0.4.5
