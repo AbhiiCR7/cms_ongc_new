@@ -12,9 +12,12 @@ log = logging.getLogger("smartdesk")
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(
+        self, status: int, code: str, message: str, details: list[dict[str, str]] | None = None
+    ):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
+        self.details = details
 
 
 def error_response(status: int, code: str, message: str, **extra) -> JSONResponse:
@@ -26,7 +29,8 @@ def error_response(status: int, code: str, message: str, **extra) -> JSONRespons
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     def api_error(_: Request, error: ApiError):
-        return error_response(error.status, error.code, error.message)
+        extra = {"details": error.details} if error.details else {}
+        return error_response(error.status, error.code, error.message, **extra)
 
     @app.exception_handler(HTTPException)
     def http_error(_: Request, error: HTTPException):

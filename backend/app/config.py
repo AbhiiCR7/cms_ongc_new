@@ -6,7 +6,8 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ENV_FILE = PROJECT_ROOT / ".env"
 
 
 class Settings(BaseSettings):
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     # Password given to the fake demo users by scripts/seed.py
     seed_password: SecretStr = SecretStr("")
 
+    # Uploaded files. A relative path is counted from the project folder,
+    # which keeps files outside the source code.
+    upload_dir: Path = Path("uploads")
+    max_upload_mb: int = 20
+    max_files_per_complaint: int = 5
+
     ollama_url: str = "http://127.0.0.1:11434"
     llm_model: str = "llama3.1:8b"
     embed_model: str = "bge-m3"
@@ -45,6 +52,14 @@ class Settings(BaseSettings):
             port=self.postgres_port,
             database=self.postgres_db,
         )
+
+    @property
+    def upload_path(self) -> Path:
+        return (PROJECT_ROOT / self.upload_dir).resolve()
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
 
 settings = Settings()

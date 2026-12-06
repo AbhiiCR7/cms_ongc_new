@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from app import issue_types
 from app.auth import router as auth_router
 from app.auth.provider import LocalAuthProvider
+from app.complaints import router as complaints_router
 from app.config import Settings, settings
 from app.db import database_is_up, make_engine
 from app.errors import error_response, install_error_handlers
@@ -35,6 +36,16 @@ def create_app(config: Settings = settings) -> FastAPI:
             and request.headers.get("x-requested-with") != "smartdesk"
         ):
             return error_response(403, "missing_header", "Request not accepted.")
+        # Refuse oversized uploads before the file is read from the network.
+        length = request.headers.get("content-length", "")
+        if (
+            request.url.path.endswith("/files")
+            and length.isdigit()
+            and int(length) > config.max_upload_bytes + 1024 * 1024
+        ):
+            return error_response(
+                413, "file_too_large", f"The file is larger than {config.max_upload_mb} MB."
+            )
         return await call_next(request)
 
     @app.get("/api/health")
@@ -51,6 +62,8 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(auth_router.router)
     app.include_router(users_router.router)
     app.include_router(issue_types.router)
+    app.include_router(complaints_router.router)
+    app.include_router(complaints_router.files_router)
     return app
 
 

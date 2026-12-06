@@ -27,8 +27,13 @@ def alembic_config(url) -> Config:
 
 
 @pytest.fixture(scope="session")
-def test_settings() -> Settings:
-    config = Settings(postgres_db=TEST_DB, cookie_secure=False)
+def test_settings(tmp_path_factory) -> Settings:
+    config = Settings(
+        postgres_db=TEST_DB,
+        cookie_secure=False,
+        upload_dir=tmp_path_factory.mktemp("uploads"),
+        max_upload_mb=1,
+    )
     admin = create_engine(Settings().database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         connection.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
@@ -40,10 +45,13 @@ def test_settings() -> Settings:
 
 @pytest.fixture
 def app(test_settings):
+    for leftover in test_settings.upload_path.glob("*"):
+        leftover.unlink()
     application = create_app(test_settings)
     with application.state.engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE complaints, sessions, audit_log, users RESTART IDENTITY CASCADE")
+            text("TRUNCATE attachments, complaints, sessions, audit_log, users "
+            "RESTART IDENTITY CASCADE")
         )
     yield application
     application.state.engine.dispose()
