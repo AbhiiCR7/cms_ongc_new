@@ -37,7 +37,7 @@ const MENU: Item[] = [
   { label: 'Queue', icon: ClipboardList, to: '/queue', roles: ADMINS },
   { label: 'Approvals', icon: ShieldCheck, to: '/approvals', roles: ['approver'] },
   { label: 'Users', icon: Users, to: '/users', roles: ['super_admin'] },
-  { label: 'New Issue', icon: SquarePen, roles: ['employee'] },
+  { label: 'New Issue', icon: SquarePen, to: '/new', roles: ['employee'] },
   { label: 'Search', icon: Search },
   { label: 'Solutions', icon: BookOpen },
   { label: 'Report', icon: FileText, roles: [...ADMINS, 'super_admin'] },

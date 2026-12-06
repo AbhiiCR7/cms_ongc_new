@@ -3,7 +3,10 @@ import { AuthProvider } from '@/auth/AuthProvider'
 import { RequireRole, RequireSignIn, RoleHome } from '@/auth/guards'
 import { Layout } from '@/components/Layout'
 import { Login } from '@/pages/Login'
-import { Approvals, EmployeeHome, NotFound, Profile, Queue } from '@/pages/simple'
+import { ComplaintDetail } from '@/pages/ComplaintDetail'
+import { EmployeeHome } from '@/pages/EmployeeHome'
+import { NewComplaint } from '@/pages/NewComplaint'
+import { Approvals, NotFound, Profile, Queue } from '@/pages/simple'
 import { Users } from '@/pages/Users'
 
 export function App() {
@@ -16,8 +19,11 @@ export function App() {
             <Route element={<Layout />}>
               <Route index element={<RoleHome />} />
               <Route path="profile" element={<Profile />} />
+              {/* Any signed-in user may try; the backend decides who sees it. */}
+              <Route path="complaints/:id" element={<ComplaintDetail />} />
               <Route element={<RequireRole roles={['employee']} />}>
                 <Route path="home" element={<EmployeeHome />} />
+                <Route path="new" element={<NewComplaint />} />
               </Route>
               <Route element={<RequireRole roles={['hardware_admin', 'software_admin']} />}>
                 <Route path="queue" element={<Queue />} />

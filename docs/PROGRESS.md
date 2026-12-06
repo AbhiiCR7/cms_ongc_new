@@ -4,6 +4,36 @@
 Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
 Docker could not start containers on the first day; it worked after the next restart.
 
+## Day 3: done (backend and frontend)
+Backend (`dev-backend`, merged into `dev-frontend`):
+- Migration 0003 `attachments`; complaint create, list (newest first, paged), view
+- Visibility: owner; hardware admin (hardware + uncertain); software admin (software +
+  uncertain); super admin (all). Hidden and missing complaints both answer 404.
+- "Other" complaints: team guessed from keywords, "uncertain" when unclear
+- Uploads: JPG, PNG, PDF, PPTX, TXT; content must match the extension; 20 MB; 5 files;
+  random stored names in `uploads/` (outside the code, ignored by Git); oversized
+  requests refused before reading; protected download, always as attachment; audited
+- 104 backend tests passed
+
+Frontend:
+- Employee home with "Raise an issue" and "My complaints" (existing CMS columns)
+- Raise an issue: issue type, description with counter, drag and drop or "Choose
+  files", checks before upload, progress per file, partial failure reported
+- Complaint page: details, description, remark, files with download, add more files
+- Saved dark mode now applies before the first screen appears
+- 35 Playwright tests passed (Day 2 + Day 3)
+- Report: `docs/Day3_Report.docx`
+
+Problems met: one browser test run stalled on its first action and one test-server
+start timed out; both passed on retry and could not be reproduced. Two test mistakes
+fixed (shared upload folder between tests; text matched twice).
+
+Not done or not tested:
+- No malware scanning of uploads (ask IT which scanner is approved)
+- Image preview inside the page (files download only)
+- Edge/Firefox, screen readers, HTTPS, offline install
+- Admins cannot change the team or status yet (Day 4)
+
 ## Day 2: done (backend and frontend)
 Frontend (built on `dev-frontend`, which now includes `dev-backend`):
 - Design A; Vite, React, TypeScript, Tailwind, React Router; shadcn-style components
@@ -46,4 +76,4 @@ Report and chat assistant were added to the 10 days. If late, drop suggestions w
 typing and the dashboard first.
 
 ## First task next session
-Day 3: complaint create/list/view, uploads, protected download.
+Day 4: admin queue with filters, assignment, status rules, comments, history.

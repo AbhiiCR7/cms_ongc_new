@@ -1,31 +1,9 @@
-// Small pages. Complaint screens arrive on Day 3 and later.
-import { SquarePen } from 'lucide-react'
+// Small pages. The queue and approvals arrive on Day 4 and Day 6.
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/context'
 import { Empty } from '@/components/states'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ROLE_LABELS } from '@/lib/roles'
-
-export function EmployeeHome() {
-  const { user } = useAuth()
-  return (
-    <>
-      <h1 className="text-2xl font-bold">Hello, {user?.full_name}</h1>
-      <Card className="text-center">
-        <Button variant="accent" size="lg" disabled>
-          <SquarePen aria-hidden />
-          Raise an issue
-        </Button>
-        <p className="mt-2 text-sm text-muted-foreground">Raising issues is coming soon.</p>
-      </Card>
-      <Card>
-        <h2 className="text-lg font-semibold">My complaints</h2>
-        <Empty title="Nothing to show yet" />
-      </Card>
-    </>
-  )
-}
 
 function Placeholder({ title, note }: { title: string; note: string }) {
   return (

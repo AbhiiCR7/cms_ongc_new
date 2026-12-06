@@ -54,6 +54,31 @@ export function TextField({
   )
 }
 
+export function TextAreaField({
+  label,
+  error,
+  hint,
+  className,
+  ...props
+}: Labelled & ComponentProps<'textarea'>) {
+  const id = useId()
+  return (
+    <Wrapper id={id} label={label} error={error} hint={hint}>
+      <textarea
+        id={id}
+        className={cn(
+          'min-h-36 w-full rounded-md border border-input bg-card p-3 text-foreground',
+          error && 'border-danger',
+          className,
+        )}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        {...props}
+      />
+    </Wrapper>
+  )
+}
+
 export function SelectField({
   label,
   error,
@@ -64,7 +89,13 @@ export function SelectField({
   const id = useId()
   return (
     <Wrapper id={id} label={label} error={error} hint={hint}>
-      <select id={id} className={control} {...props}>
+      <select
+        id={id}
+        className={cn(control, error && 'border-danger')}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        {...props}
+      >
         {children}
       </select>
     </Wrapper>

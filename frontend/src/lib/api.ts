@@ -18,6 +18,46 @@ export interface Page<T> {
   page_size: number
 }
 
+export type Team = 'hardware' | 'software' | 'uncertain'
+
+export type Status =
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'WAITING_FOR_EMPLOYEE'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REOPENED'
+
+export interface IssueType {
+  id: number
+  name: string
+  team: Team
+}
+
+export interface FileInfo {
+  id: number
+  name: string
+  content_type: string
+  size: number
+}
+
+export interface Complaint {
+  id: number
+  user: { id: number; full_name: string }
+  issue_type: { id: number; name: string }
+  team: Team
+  description: string
+  status: Status
+  priority: 'low' | 'medium' | 'high'
+  reported_on: string
+  updated_at: string
+  resolved_on: string | null
+  remark: string | null
+  action_by: { id: number; full_name: string } | null
+  files: FileInfo[]
+}
+
 export class ApiError extends Error {
   status: number
   fields: Record<string, string>
@@ -30,6 +70,26 @@ export class ApiError extends Error {
 }
 
 export const SIGNED_OUT_EVENT = 'smartdesk:signed-out'
+const HEADER = { 'X-Requested-With': 'smartdesk' }
+const NETWORK_PROBLEM = 'Cannot reach the server. Check your network and try again.'
+
+interface ErrorBody {
+  error?: { message?: string; details?: { field: string; message: string }[] }
+}
+
+function errorFrom(status: number, data: ErrorBody | null, path: string): ApiError {
+  // A session that expired while the page was open sends the user to sign in.
+  if (status === 401 && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+  }
+  const fields: Record<string, string> = {}
+  for (const detail of data?.error?.details ?? []) fields[detail.field] = detail.message
+  return new ApiError(
+    status,
+    data?.error?.message ?? 'The server is not responding correctly. Try again shortly.',
+    fields,
+  )
+}
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let response: Response
@@ -37,30 +97,53 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     response = await fetch(`/api${path}`, {
       method,
       headers: {
-        'X-Requested-With': 'smartdesk',
+        ...HEADER,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your network and try again.')
+    throw new ApiError(0, NETWORK_PROBLEM)
   }
   if (response.status === 204) return undefined as T
 
   const data = await response.json().catch(() => null)
   if (response.ok && data !== null) return data as T
+  throw errorFrom(response.status, data, path)
+}
 
-  // A session that expired while the page was open sends the user to sign in.
-  if (response.status === 401 && !path.startsWith('/auth/')) {
-    window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
-  }
-  const fields: Record<string, string> = {}
-  for (const detail of data?.error?.details ?? []) fields[detail.field] = detail.message
-  throw new ApiError(
-    response.status,
-    data?.error?.message ?? 'The server is not responding correctly. Try again shortly.',
-    fields,
-  )
+// Uploads use XMLHttpRequest because fetch cannot report upload progress.
+export function uploadFile(
+  path: string,
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<FileInfo> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', `/api${path}`)
+    request.setRequestHeader('X-Requested-With', HEADER['X-Requested-With'])
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total)
+    }
+    request.onload = () => {
+      let data = null
+      try {
+        data = JSON.parse(request.responseText)
+      } catch {
+        // not JSON: handled below
+      }
+      if (request.status >= 200 && request.status < 300 && data) resolve(data)
+      else reject(errorFrom(request.status, data, path))
+    }
+    request.onerror = () => reject(new ApiError(0, NETWORK_PROBLEM))
+    const form = new FormData()
+    form.append('file', file)
+    request.send(form)
+  })
+}
+
+export function fileUrl(id: number) {
+  return `/api/files/${id}`
 }
 
 export function messageOf(error: unknown) {

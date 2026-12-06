@@ -1,9 +1,10 @@
 """Backend used only by the browser tests (frontend: npm run e2e).
 
 It wipes and recreates the database "smartdesk_e2e", adds the fake users and
-serves on port 8001. Your normal database is never touched.
+serves on port 8001. Your normal database and upload folder are never touched.
 """
 
+import tempfile
 from pathlib import Path
 
 import uvicorn
@@ -27,7 +28,9 @@ def main() -> None:
         connection.execute(text(f"CREATE DATABASE {E2E_DB}"))
     admin.dispose()
 
-    config = Settings(postgres_db=E2E_DB, cookie_secure=False)
+    # Test uploads go to a throwaway folder, never the real upload folder.
+    uploads = Path(tempfile.mkdtemp(prefix="smartdesk-e2e-uploads-"))
+    config = Settings(postgres_db=E2E_DB, cookie_secure=False, upload_dir=uploads)
     alembic = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     alembic.attributes["database_url"] = config.database_url
     command.upgrade(alembic, "head")

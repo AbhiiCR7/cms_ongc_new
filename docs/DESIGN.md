@@ -28,7 +28,7 @@ docker-compose.yml  database
 ```
 
 ## Database tables (built day by day with Alembic)
-users, sessions, audit_log, issue_types, complaints (done, day 2) · attachments, history (day 3) ·
+users, sessions, audit_log, issue_types, complaints (day 2) · attachments (day 3) · history (day 4) ·
 comments (day 4) · notifications (day 5) · solutions, solution_versions,
 solution_files (day 6) · chunks with vector(1024), feedback (day 7) · ai_drafts (day 8)
 

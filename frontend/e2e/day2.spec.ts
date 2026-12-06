@@ -205,3 +205,17 @@ test('the user list is split into pages', async ({ page }) => {
   await expect(page.getByText(/Page 2 of 2/)).toBeVisible()
   await expect(page.getByRole('cell', { name: 'zz.page7', exact: true })).toBeVisible()
 })
+
+test('the loading screen already uses dark mode after a reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  // Hold back the "who am I" answer so the loading screen stays visible.
+  await page.route('**/api/auth/me', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.reload()
+  await expect(page.getByText('Starting SmartDesk…')).toBeVisible()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+})
