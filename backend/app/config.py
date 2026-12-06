@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     max_files_per_complaint: int = 5
 
+    # Start and end dates in searches and reports are days in this time zone.
+    timezone: str = "Asia/Kolkata"
+
     ollama_url: str = "http://127.0.0.1:11434"
     llm_model: str = "llama3.1:8b"
     embed_model: str = "bge-m3"

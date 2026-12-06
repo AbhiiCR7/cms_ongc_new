@@ -1,4 +1,4 @@
-# API contract (draft v0.3, both developers must agree)
+# API contract (draft v0.4, both developers must agree)
 
 ## Common rules
 - Base path `/api`. JSON, except file uploads (`multipart/form-data`).
@@ -44,8 +44,15 @@ Complaint {"id": 10, "user": {"id": 5, "full_name": "Test SPIC User"},
            "description": "Licence error on start", "status": "NEW", "priority": "medium",
            "reported_on": "2026-12-05T09:00:00Z", "updated_at": "2026-12-05T09:00:00Z",
            "resolved_on": null, "remark": null, "action_by": null,
-           "files": [{"id": 3, "name": "screen.png", "content_type": "image/png", "size": 20480}]}
+           "files": [{"id": 3, "name": "screen.png", "content_type": "image/png", "size": 20480}],
+           "can_manage": false, "next_statuses": []}
+Comment   {"id": 1, "author": {"id": 2, "full_name": "Hardware Admin"}, "text": "...",
+           "internal": false, "created_at": "..."}
+History   {"id": 1, "at": "...", "actor": {"id": 2, "full_name": "..."} or null,
+           "field": "status", "old_value": "NEW", "new_value": "ASSIGNED", "note": null}
 ```
+`can_manage` and `next_statuses` are worked out for the person asking: may they
+change it, and which status buttons to show (first one = usual next step).
 Column names of the existing system: Issue_ID = `id`, User = `user`, Issue_Type = `issue_type`,
 Complaint_Description = `description`, Status = `status`, Reported_on = `reported_on`,
 Remark = `remark` (action taken), Action_by = `action_by`.
@@ -60,7 +67,7 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 - `description`: 1 to 5000 characters after trimming spaces.
 - Team: decided by the issue type; for "Other" it is guessed from keywords
   (hardware, software, or uncertain when unclear). Admins can change it on Day 4.
-- `GET /complaints`: newest first, `page`, `page_size` (max 100). Filters come on Day 4.
+- `GET /complaints`: newest first, `page`, `page_size` (max 100).
 - Upload: one file per request, field `file`. Allowed: JPG, JPEG, PNG, PDF, PPTX, TXT.
   The content must match the extension. Limit 20 MB (`MAX_UPLOAD_MB`), 5 files per
   complaint, not on CLOSED complaints.
@@ -68,6 +75,29 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
   or `complaint_closed`. Download missing on disk: 404 `file_missing`.
 - Download: always `Content-Disposition: attachment`. Use a normal link
   (`<a href="/api/files/3">`); the session cookie goes with it.
+
+## Working on complaints (Day 4)
+- Only staff of the complaint's team (and `super_admin`) may change it; others get 403
+  (or 404 if they cannot see it). Employees never change status, even on their own.
+- Filters on `GET /complaints` (all optional, combined with AND, never widen what you see):
+  `status`, `issue_type_id`, `team`, `q` (description, user's name, or Issue ID like
+  `12` / `#12`; at most 200 characters; `%` and `_` are plain letters), `start_date`,
+  `end_date` (`YYYY-MM-DD`, whole days in India time, both included; start after end
+  is 422), `mine=true` (Action by = me).
+- PATCH: only the fields sent change. `remark: ""` or `null` clears it; other fields
+  cannot be null. Changing `issue_type_id` to a software/hardware type also moves the
+  team. Moving to a team the current Action by does not belong to clears Action by
+  (ASSIGNED goes back to NEW). `action_by_id` must be an active admin of that team or
+  the super admin (list: `GET /complaints/{id}/assignees`); setting it on a NEW or
+  REOPENED complaint moves it to ASSIGNED. The reply shows the saved complaint even if
+  it just left your team (`can_manage` false). CLOSED complaints: 409 `complaint_closed`.
+- Status: a move not in the table above is 409 `invalid_status_move`. ASSIGNED with no
+  Action by makes the person pressing it Action by. RESOLVED needs a remark first
+  (409 `remark_required`) and sets `resolved_on`; REOPENED clears it.
+- Comments: 1 to 2000 characters. `internal: true` only for staff who can change the
+  complaint (else 403); employees never receive internal notes. Not on CLOSED complaints.
+- History: every change, oldest first, with old and new value and who did it.
+  Owner and staff can read it.
 
 ## Endpoints
 | Method and path | Who | Body / notes | Day |
@@ -85,10 +115,11 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | GET /complaints/{id} | owner or admin of category | Complaint | 3 |
 | POST /complaints/{id}/files | owner or admin who can see it | one file, field `file` → File (201) | 3 |
 | GET /files/{id} | permitted users | download | 3 |
-| PATCH /complaints/{id} | admin | `{issue_type_id?, team?, priority?, action_by?, remark?}` | 4 |
-| POST /complaints/{id}/status | admin | `{status, note?}` | 4 |
-| GET, POST /complaints/{id}/comments | owner or admin | `{text, internal}`; employees never see internal | 4 |
-| GET /complaints/{id}/history | owner or admin | list | 4 |
+| PATCH /complaints/{id} | team admin | `{issue_type_id?, team?, priority?, action_by_id?, remark?}` → Complaint | 4 |
+| POST /complaints/{id}/status | team admin | `{status, note?}` → Complaint | 4 |
+| GET /complaints/{id}/assignees | team admin | list of `{id, full_name}` | 4 |
+| GET, POST /complaints/{id}/comments | owner or admin | `{text, internal?}` → Comment (201); employees never see internal | 4 |
+| GET /complaints/{id}/history | owner or admin | list of History | 4 |
 | GET /notifications | signed in | own only | 5 |
 | POST /notifications/{id}/read | signed in | 204 | 5 |
 | WS /ws | signed in | server pushes events | 5 |

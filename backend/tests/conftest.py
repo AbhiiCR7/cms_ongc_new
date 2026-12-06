@@ -50,7 +50,7 @@ def app(test_settings):
     application = create_app(test_settings)
     with application.state.engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE attachments, complaints, sessions, audit_log, users "
+            text("TRUNCATE complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
             "RESTART IDENTITY CASCADE")
         )
     yield application

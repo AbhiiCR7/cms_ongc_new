@@ -1,9 +1,14 @@
 """Complaints: POST/GET /api/complaints, GET /api/complaints/{id},
-POST /api/complaints/{id}/files and GET /api/files/{id} (download)."""
+POST /api/complaints/{id}/files and GET /api/files/{id} (download).
+Changing a complaint (support staff) is in manage.py."""
+
+import re
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import audit
@@ -11,6 +16,7 @@ from app.auth.deps import current_user
 from app.complaints import uploads
 from app.complaints.access import can_view, visible_to
 from app.complaints.classify import guess_team
+from app.complaints.workflow import complaint_out, log
 from app.config import Settings
 from app.db import get_db
 from app.errors import ApiError
@@ -70,24 +76,95 @@ def create_complaint(
     )
     db.add(complaint)
     db.flush()
+    log(db, complaint, user, "status", None, Status.NEW, "Complaint raised")
     audit.record(
         db, request, "complaint.create", actor=user, target_type="complaint",
         target_id=complaint.id, detail={"issue_type": issue_type.name, "team": team},
     )
     db.commit()
-    return ComplaintOut.model_validate(load_visible(db, user, complaint.id))
+    return complaint_out(user, load_visible(db, user, complaint.id))
+
+
+def day_start(day: date, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=zone)
+
+
+def like_pattern(text: str) -> str:
+    """Search text is matched literally: % and _ are not wildcards."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+
+
+def apply_filters(
+    query: Select,
+    *,
+    status: Status | None,
+    issue_type_id: int | None,
+    team: Team | None,
+    q: str | None,
+    start: datetime | None,
+    end: datetime | None,
+    action_by_id: int | None,
+) -> Select:
+    if status:
+        query = query.where(Complaint.status == status)
+    if issue_type_id:
+        query = query.where(Complaint.issue_type_id == issue_type_id)
+    if team:
+        query = query.where(Complaint.team == team)
+    if start:
+        query = query.where(Complaint.reported_on >= start)
+    if end:
+        query = query.where(Complaint.reported_on < end)
+    if action_by_id:
+        query = query.where(Complaint.action_by_id == action_by_id)
+    if q:
+        pattern = like_pattern(q)
+        matches = [
+            Complaint.description.ilike(pattern),
+            Complaint.user_id.in_(select(User.id).where(User.full_name.ilike(pattern))),
+        ]
+        number = q.removeprefix("#")
+        if number.isdigit() and int(number) < 2**31:  # "12" or "#12" is an Issue ID
+            matches.append(Complaint.id == int(number))
+        query = query.where(or_(*matches))
+    return query
 
 
 @router.get("", response_model=ComplaintPage)
 def list_complaints(
+    request: Request,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(20, ge=1, le=100),
+    status: Status | None = None,
+    issue_type_id: int | None = Query(None, gt=0, lt=2**31),
+    team: Team | None = None,
+    q: str | None = Query(None, max_length=200),
+    start_date: date | None = None,
+    end_date: date | None = None,
+    mine: bool = False,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    """Newest first. Dates are whole days (both included) in the office time zone.
+    mine=true: only complaints where "Action by" is the person asking."""
     if user.role == Role.APPROVER:
         raise ApiError(403, "forbidden", "You cannot do this.")
-    scope = visible_to(user, select(Complaint))
+    if start_date and end_date and start_date > end_date:
+        raise ApiError(
+            422, "invalid_input", "The start date must be on or before the end date.",
+            [{"field": "start_date", "message": "Must be on or before the end date."}],
+        )
+    zone = ZoneInfo(request.app.state.settings.timezone)
+    scope = apply_filters(
+        visible_to(user, select(Complaint)),
+        status=status,
+        issue_type_id=issue_type_id,
+        team=team,
+        q=(q or "").strip() or None,
+        start=day_start(start_date, zone) if start_date else None,
+        end=day_start(end_date + timedelta(days=1), zone) if end_date else None,
+        action_by_id=user.id if mine else None,
+    )
     total = db.scalar(select(func.count()).select_from(scope.subquery()))
     rows = db.scalars(
         scope.options(*WITH_DETAILS)
@@ -96,7 +173,7 @@ def list_complaints(
         .limit(page_size)
     ).all()
     return ComplaintPage(
-        items=[ComplaintOut.model_validate(row) for row in rows],
+        items=[complaint_out(user, row) for row in rows],
         total=total,
         page=page,
         page_size=page_size,
@@ -107,7 +184,7 @@ def list_complaints(
 def get_complaint(
     complaint_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
-    return ComplaintOut.model_validate(load_visible(db, user, complaint_id))
+    return complaint_out(user, load_visible(db, user, complaint_id))
 
 
 @router.post("/{complaint_id}/files", response_model=FileOut, status_code=201)

@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    false,
     Identity,
     MetaData,
     String,
@@ -144,7 +145,9 @@ class Complaint(Base):
     updated_at: Mapped[datetime] = timestamp(onupdate=func.now())
     resolved_on: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     remark: Mapped[str | None] = mapped_column(Text)  # Remark (action taken)
-    action_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # Action_by
+    action_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True
+    )  # Action_by
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])
     issue_type: Mapped[IssueType] = relationship()
@@ -172,3 +175,36 @@ class Attachment(Base):
     uploaded_at: Mapped[datetime] = timestamp()
 
     complaint: Mapped[Complaint] = relationship(back_populates="attachments")
+
+
+class Comment(Base):
+    """A message on a complaint. Internal notes are for support staff only."""
+
+    __tablename__ = "complaint_comments"
+    __table_args__ = (CheckConstraint("length(btrim(text)) > 0", name="text"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text)
+    internal: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = timestamp()
+
+    author: Mapped[User] = relationship()
+
+
+class HistoryEntry(Base):
+    """One change to a complaint: who, when, which field, old and new value."""
+
+    __tablename__ = "complaint_history"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    at: Mapped[datetime] = timestamp()
+    field: Mapped[str] = mapped_column(String(30))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+
+    actor: Mapped[User | None] = relationship()
