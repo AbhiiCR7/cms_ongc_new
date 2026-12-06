@@ -27,3 +27,13 @@ def visible_to(user: User, query: Select) -> Select:
             Complaint.team.in_(teams) if teams else false(),
         )
     )
+
+
+def can_manage(user: User, complaint: Complaint) -> bool:
+    """Support staff of the complaint's team (or the super admin) may work on it."""
+    return complaint.team in ADMIN_TEAMS.get(user.role, set())
+
+
+def handler_roles(team: str) -> set[str]:
+    """Roles of people who may be set as "Action by" for a team's complaint."""
+    return {role for role, teams in ADMIN_TEAMS.items() if team in teams}

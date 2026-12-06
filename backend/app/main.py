@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from app import issue_types
 from app.auth import router as auth_router
 from app.auth.provider import LocalAuthProvider
+from app.complaints import manage as manage_router
 from app.complaints import router as complaints_router
 from app.config import Settings, settings
 from app.db import database_is_up, make_engine
@@ -64,6 +65,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(issue_types.router)
     app.include_router(complaints_router.router)
     app.include_router(complaints_router.files_router)
+    app.include_router(manage_router.router)
     return app
 
 

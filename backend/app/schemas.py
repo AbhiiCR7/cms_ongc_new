@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.models import Role
+from app.models import Priority, Role, Status, Team
 
 Username = Annotated[
     str,
@@ -120,6 +120,10 @@ class ComplaintOut(BaseModel):
     remark: str | None
     action_by: UserRef | None
     files: list[FileOut] = Field(validation_alias="attachments")
+    # Filled in for the person asking: may they work on it, and which
+    # status moves are open to them right now.
+    can_manage: bool = False
+    next_statuses: list[Status] = []
 
 
 class ComplaintPage(BaseModel):
@@ -127,3 +131,54 @@ class ComplaintPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+Remark = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+DbId = Annotated[int, Field(gt=0, lt=2**31)]
+
+
+class ComplaintUpdate(Input):
+    issue_type_id: DbId | None = None
+    team: Team | None = None
+    priority: Priority | None = None
+    action_by_id: DbId | None = None
+    remark: Remark | None = None  # empty text or null clears the remark
+
+    @model_validator(mode="after")
+    def no_nulls(self):
+        for name in self.model_fields_set - {"remark"}:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be empty")
+        return self
+
+
+class StatusChange(Input):
+    status: Status
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
+class CommentCreate(Input):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    internal: bool = False
+
+
+class CommentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    author: UserRef
+    text: str
+    internal: bool
+    created_at: datetime
+
+
+class HistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    at: datetime
+    actor: UserRef | None
+    field: str
+    old_value: str | None
+    new_value: str | None
+    note: str | None
