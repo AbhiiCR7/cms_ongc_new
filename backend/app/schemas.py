@@ -1,5 +1,6 @@
 """Shapes of the data going in and out of the API."""
 
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -73,3 +74,56 @@ class IssueTypeOut(BaseModel):
     id: int
     name: str
     team: str
+
+
+class ComplaintCreate(Input):
+    issue_type_id: Annotated[int, Field(gt=0, lt=2**31)]
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
+class UserRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+
+
+class IssueTypeRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class FileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str = Field(validation_alias="original_name")
+    content_type: str
+    size: int = Field(validation_alias="size_bytes")
+
+
+class ComplaintOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user: UserRef
+    issue_type: IssueTypeRef
+    team: str
+    description: str
+    status: str
+    priority: str
+    reported_on: datetime
+    updated_at: datetime
+    resolved_on: datetime | None
+    remark: str | None
+    action_by: UserRef | None
+    files: list[FileOut] = Field(validation_alias="attachments")
+
+
+class ComplaintPage(BaseModel):
+    items: list[ComplaintOut]
+    total: int
+    page: int
+    page_size: int

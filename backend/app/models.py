@@ -4,6 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -144,3 +145,30 @@ class Complaint(Base):
     resolved_on: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     remark: Mapped[str | None] = mapped_column(Text)  # Remark (action taken)
     action_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # Action_by
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    issue_type: Mapped[IssueType] = relationship()
+    action_by: Mapped[User | None] = relationship(foreign_keys=[action_by_id])
+    attachments: Mapped[list["Attachment"]] = relationship(
+        back_populates="complaint", order_by="Attachment.id"
+    )
+
+
+class Attachment(Base):
+    """A file uploaded for a complaint. The file itself lives in the upload folder."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (CheckConstraint("size_bytes > 0", name="size"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    original_name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    # Random name on disk. The name the user chose is never used as a path.
+    stored_name: Mapped[str] = mapped_column(String(80), unique=True)
+    uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = timestamp()
+
+    complaint: Mapped[Complaint] = relationship(back_populates="attachments")

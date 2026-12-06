@@ -1,4 +1,4 @@
-# API contract (draft v0.2, both developers must agree)
+# API contract (draft v0.3, both developers must agree)
 
 ## Common rules
 - Base path `/api`. JSON, except file uploads (`multipart/form-data`).
@@ -43,7 +43,8 @@ Complaint {"id": 10, "user": {"id": 5, "full_name": "Test SPIC User"},
            "issue_type": {"id": 1, "name": "Omega"}, "team": "software",
            "description": "Licence error on start", "status": "NEW", "priority": "medium",
            "reported_on": "2026-12-05T09:00:00Z", "updated_at": "2026-12-05T09:00:00Z",
-           "resolved_on": null, "remark": null, "action_by": null, "files": []}
+           "resolved_on": null, "remark": null, "action_by": null,
+           "files": [{"id": 3, "name": "screen.png", "content_type": "image/png", "size": 20480}]}
 ```
 Column names of the existing system: Issue_ID = `id`, User = `user`, Issue_Type = `issue_type`,
 Complaint_Description = `description`, Status = `status`, Reported_on = `reported_on`,
@@ -51,6 +52,22 @@ Remark = `remark` (action taken), Action_by = `action_by`.
 
 Issue types: Omega, Paradigm, Geotoma, HRS, CSSW (software team), Hardware (hardware
 team), Other (uncertain). `team` is the same value as "category" elsewhere in this file.
+
+## Complaints and files (Day 3)
+- Who sees a complaint: its owner; `hardware_admin` (hardware, uncertain);
+  `software_admin` (software, uncertain); `super_admin` (all). Approvers: 403 on the list.
+- A complaint the user may not see answers 404, exactly like a missing one.
+- `description`: 1 to 5000 characters after trimming spaces.
+- Team: decided by the issue type; for "Other" it is guessed from keywords
+  (hardware, software, or uncertain when unclear). Admins can change it on Day 4.
+- `GET /complaints`: newest first, `page`, `page_size` (max 100). Filters come on Day 4.
+- Upload: one file per request, field `file`. Allowed: JPG, JPEG, PNG, PDF, PPTX, TXT.
+  The content must match the extension. Limit 20 MB (`MAX_UPLOAD_MB`), 5 files per
+  complaint, not on CLOSED complaints.
+- Upload errors: 400 `file_rejected`, 413 `file_too_large`, 409 `too_many_files`
+  or `complaint_closed`. Download missing on disk: 404 `file_missing`.
+- Download: always `Content-Disposition: attachment`. Use a normal link
+  (`<a href="/api/files/3">`); the session cookie goes with it.
 
 ## Endpoints
 | Method and path | Who | Body / notes | Day |
@@ -66,7 +83,7 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /complaints | signed in | `{issue_type_id, description}` → Complaint | 3 |
 | GET /complaints | signed in | own tickets, or the admin's queue; filters `status`, `issue_type_id`, `team`, `q`, `start_date`, `end_date` | 3, 4 |
 | GET /complaints/{id} | owner or admin of category | Complaint | 3 |
-| POST /complaints/{id}/files | owner or admin | one file, field `file` | 3 |
+| POST /complaints/{id}/files | owner or admin who can see it | one file, field `file` → File (201) | 3 |
 | GET /files/{id} | permitted users | download | 3 |
 | PATCH /complaints/{id} | admin | `{issue_type_id?, team?, priority?, action_by?, remark?}` | 4 |
 | POST /complaints/{id}/status | admin | `{status, note?}` | 4 |
