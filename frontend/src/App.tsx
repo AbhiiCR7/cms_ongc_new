@@ -6,8 +6,10 @@ import { Login } from '@/pages/Login'
 import { ComplaintDetail } from '@/pages/ComplaintDetail'
 import { EmployeeHome } from '@/pages/EmployeeHome'
 import { NewComplaint } from '@/pages/NewComplaint'
-import { Approvals, NotFound, Profile, Queue } from '@/pages/simple'
+import { Queue } from '@/pages/Queue'
+import { Approvals, NotFound, Profile } from '@/pages/simple'
 import { Users } from '@/pages/Users'
+import { STAFF } from '@/lib/roles'
 
 export function App() {
   return (
@@ -25,7 +27,7 @@ export function App() {
                 <Route path="home" element={<EmployeeHome />} />
                 <Route path="new" element={<NewComplaint />} />
               </Route>
-              <Route element={<RequireRole roles={['hardware_admin', 'software_admin']} />}>
+              <Route element={<RequireRole roles={STAFF} />}>
                 <Route path="queue" element={<Queue />} />
               </Route>
               <Route element={<RequireRole roles={['approver']} />}>

@@ -1,5 +1,5 @@
 // Words, colours and checks for complaints, shared by all complaint screens.
-import type { Status, Team } from './api'
+import type { Priority, Status, Team } from './api'
 
 export const STATUS_LABELS: Record<Status, string> = {
   NEW: 'New',
@@ -21,10 +21,52 @@ export const STATUS_STYLES: Record<Status, string> = {
   CLOSED: 'bg-success-soft text-success',
 }
 
+// Words on the status buttons for support staff.
+export const STATUS_ACTIONS: Record<Status, string> = {
+  NEW: 'Back to new',
+  ASSIGNED: 'Assign',
+  IN_PROGRESS: 'Start work',
+  WAITING_FOR_EMPLOYEE: 'Wait for employee',
+  RESOLVED: 'Mark resolved',
+  CLOSED: 'Close',
+  REOPENED: 'Reopen',
+}
+
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+}
+
 export const TEAM_LABELS: Record<Team, string> = {
   hardware: 'Hardware team',
   software: 'Software team',
   uncertain: 'Not decided yet',
+}
+
+export const MAX_COMMENT = 2000
+export const MAX_REMARK = 5000
+
+// History rows: "Status changed from New to Assigned".
+const FIELD_LABELS: Record<string, string> = {
+  status: 'Status',
+  team: 'Team',
+  issue_type: 'Issue type',
+  priority: 'Priority',
+  action_by: 'Action by',
+  remark: 'Remark',
+}
+
+export function historyValue(field: string, value: string | null) {
+  if (value === null) return 'nothing'
+  if (field === 'status') return STATUS_LABELS[value as Status] ?? value
+  if (field === 'team') return TEAM_LABELS[value as Team] ?? value
+  if (field === 'priority') return PRIORITY_LABELS[value as Priority] ?? value
+  return value
+}
+
+export function fieldLabel(field: string) {
+  return FIELD_LABELS[field] ?? field
 }
 
 // Must match the backend (.env MAX_UPLOAD_MB and max_files_per_complaint).

@@ -1,4 +1,4 @@
-// Small pages. The queue and approvals arrive on Day 4 and Day 6.
+// Small pages. Approvals arrive on Day 6.
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/context'
 import { Empty } from '@/components/states'
@@ -16,10 +16,6 @@ function Placeholder({ title, note }: { title: string; note: string }) {
       </Card>
     </>
   )
-}
-
-export function Queue() {
-  return <Placeholder title="Complaint queue" note="The queue is coming soon." />
 }
 
 export function Approvals() {

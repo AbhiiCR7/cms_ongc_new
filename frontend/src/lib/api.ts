@@ -29,6 +29,13 @@ export type Status =
   | 'CLOSED'
   | 'REOPENED'
 
+export type Priority = 'low' | 'medium' | 'high'
+
+export interface PersonRef {
+  id: number
+  full_name: string
+}
+
 export interface IssueType {
   id: number
   name: string
@@ -44,18 +51,38 @@ export interface FileInfo {
 
 export interface Complaint {
   id: number
-  user: { id: number; full_name: string }
+  user: PersonRef
   issue_type: { id: number; name: string }
   team: Team
   description: string
   status: Status
-  priority: 'low' | 'medium' | 'high'
+  priority: Priority
   reported_on: string
   updated_at: string
   resolved_on: string | null
   remark: string | null
-  action_by: { id: number; full_name: string } | null
+  action_by: PersonRef | null
   files: FileInfo[]
+  can_manage: boolean // may the person asking change it?
+  next_statuses: Status[] // status buttons to show them
+}
+
+export interface Comment {
+  id: number
+  author: PersonRef
+  text: string
+  internal: boolean
+  created_at: string
+}
+
+export interface HistoryEntry {
+  id: number
+  at: string
+  actor: PersonRef | null
+  field: string
+  old_value: string | null
+  new_value: string | null
+  note: string | null
 }
 
 export class ApiError extends Error {

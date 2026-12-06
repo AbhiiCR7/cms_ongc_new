@@ -8,6 +8,9 @@ export const ROLE_LABELS: Record<Role, string> = {
   super_admin: 'Super admin',
 }
 
+// People who work on complaints and see the queue.
+export const STAFF: Role[] = ['hardware_admin', 'software_admin', 'super_admin']
+
 export const HOME_PATH: Record<Role, string> = {
   employee: '/home',
   hardware_admin: '/queue',

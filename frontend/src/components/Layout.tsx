@@ -34,7 +34,7 @@ const ADMINS: Role[] = ['hardware_admin', 'software_admin']
 // Same words as the existing CMS menu, so people feel at home.
 const MENU: Item[] = [
   { label: 'Home', icon: House, to: '/home', roles: ['employee'] },
-  { label: 'Queue', icon: ClipboardList, to: '/queue', roles: ADMINS },
+  { label: 'Queue', icon: ClipboardList, to: '/queue', roles: [...ADMINS, 'super_admin'] },
   { label: 'Approvals', icon: ShieldCheck, to: '/approvals', roles: ['approver'] },
   { label: 'Users', icon: Users, to: '/users', roles: ['super_admin'] },
   { label: 'New Issue', icon: SquarePen, to: '/new', roles: ['employee'] },

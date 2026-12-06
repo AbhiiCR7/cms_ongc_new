@@ -1,14 +1,18 @@
-// One complaint: details, description, files, and adding more files.
+// One complaint: details, files, messages and history. Support staff also
+// get the panel to move it on (ManagePanel).
 import { Download, FileText } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { useAuth } from '@/auth/context'
+import { HistoryList } from '@/components/complaint/HistoryList'
+import { ManagePanel } from '@/components/complaint/ManagePanel'
+import { Messages } from '@/components/complaint/Messages'
 import { FilePicker, type PickedFile } from '@/components/FilePicker'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Empty, ErrorMessage, Loading, Success } from '@/components/states'
 import { Card } from '@/components/ui/card'
 import { api, ApiError, fileUrl, messageOf, uploadFile, type Complaint } from '@/lib/api'
-import { formatDate, formatSize, MAX_FILES, TEAM_LABELS } from '@/lib/complaints'
+import { formatDate, formatSize, MAX_FILES, PRIORITY_LABELS, TEAM_LABELS } from '@/lib/complaints'
 import { HOME_PATH } from '@/lib/roles'
 import type { CreatedState } from './NewComplaint'
 
@@ -22,6 +26,7 @@ export function ComplaintDetail() {
   const [problem, setProblem] = useState<unknown>(null)
   const [uploading, setUploading] = useState<PickedFile[]>([])
   const [uploadNotice, setUploadNotice] = useState('')
+  const [notice, setNotice] = useState('')
 
   const [reload, setReload] = useState(0)
 
@@ -62,6 +67,11 @@ export function ComplaintDetail() {
     load()
   }
 
+  function saved(result: Complaint, message: string) {
+    setComplaint(result)
+    setNotice(message)
+  }
+
   if (problem) {
     if (problem instanceof ApiError && problem.status === 404) {
       return (
@@ -85,6 +95,7 @@ export function ComplaintDetail() {
     ['Raised by', complaint.user.full_name],
     ['Handled by', TEAM_LABELS[complaint.team]],
     ['Action by', complaint.action_by?.full_name ?? 'Not assigned yet'],
+    ['Priority', PRIORITY_LABELS[complaint.priority]],
     ['Last update', formatDate(complaint.updated_at)],
   ]
 
@@ -112,6 +123,13 @@ export function ComplaintDetail() {
         </div>
       )}
 
+      {notice && <Success message={notice} />}
+      {complaint.status === 'WAITING_FOR_EMPLOYEE' && complaint.user.id === user?.id && (
+        <div role="status" className="rounded-md bg-warning-soft p-3 font-semibold text-warning">
+          The support team needs more information from you. Please reply under Messages.
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">Complaint #{complaint.id}</h1>
         <StatusBadge status={complaint.status} />
@@ -133,12 +151,16 @@ export function ComplaintDetail() {
         <p className="whitespace-pre-wrap break-words">{complaint.description}</p>
       </Card>
 
-      <Card>
-        <h2 className="mb-2 text-lg font-semibold">Remark (action taken)</h2>
-        <p className="whitespace-pre-wrap break-words">
-          {complaint.remark ?? 'No action recorded yet.'}
-        </p>
-      </Card>
+      {complaint.can_manage ? (
+        <ManagePanel complaint={complaint} onSaved={saved} />
+      ) : (
+        <Card>
+          <h2 className="mb-2 text-lg font-semibold">Remark (action taken)</h2>
+          <p className="whitespace-pre-wrap break-words">
+            {complaint.remark ?? 'No action recorded yet.'}
+          </p>
+        </Card>
+      )}
 
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Files</h2>
@@ -180,6 +202,13 @@ export function ComplaintDetail() {
           </p>
         )}
       </Card>
+
+      <Messages
+        complaintId={complaint.id}
+        canManage={complaint.can_manage}
+        closed={complaint.status === 'CLOSED'}
+      />
+      <HistoryList complaintId={complaint.id} version={complaint.updated_at} />
     </>
   )
 }

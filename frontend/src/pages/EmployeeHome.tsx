@@ -5,9 +5,9 @@ import { SquarePen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/context'
+import { Pager } from '@/components/Pager'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Empty, ErrorMessage, Loading } from '@/components/states'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { api, messageOf, type Complaint, type Page } from '@/lib/api'
 import { formatDate } from '@/lib/complaints'
@@ -52,8 +52,6 @@ export function EmployeeHome() {
     setProblem('')
     setReload((n) => n + 1)
   }, [])
-
-  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <>
@@ -123,24 +121,7 @@ export function EmployeeHome() {
         )}
       </Card>
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-end gap-3">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <span className="text-sm">
-            Page {page} of {pages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= pages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </nav>
-      )}
+      {data && <Pager page={page} total={data.total} pageSize={PAGE_SIZE} onPage={setPage} />}
     </>
   )
 }
