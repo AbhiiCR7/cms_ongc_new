@@ -4,6 +4,35 @@
 Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
 Docker could not start containers on the first day; it worked after the next restart.
 
+## Day 4: done (backend and frontend), 6 Dec 2026
+Backend (`dev-backend`, merged into `dev-frontend`):
+- Migration 0004: `complaint_comments`, `complaint_history`, index on `action_by_id`
+- Queue filters: status, issue type, team, text (description, name, `#12`), start/end
+  date (whole days in India time), only mine
+- PATCH complaint (type, team, priority, Action by, remark); status moves only from the
+  table in `workflow.py`; RESOLVED needs a remark; CLOSED is read-only
+- Messages with internal notes employees never receive; full history; audit on every change
+- 161 backend tests passed (57 new)
+
+Frontend:
+- Queue page (team admins and super admin), filters kept in the address
+- Complaint page: next-step buttons, details form, messages, internal notes, history;
+  employees see a banner when the team waits for their reply
+- 42 Playwright tests passed (7 new); lint clean; npm audit 0 vulnerabilities
+- Report: `docs/Day4_Report.docx`
+
+`docs/API.md` is now v0.4: PATCH uses `action_by_id` (the draft said `action_by`).
+
+Problems met: reply said "not found" after an admin moved a complaint to the other
+team (fixed: the saved complaint is returned once); a shell quoting slip in search
+escaping (caught by a check); one browser test ticked a box too early (test fixed);
+queue table too wide and duplicate "Complaint raised" in history (seen in screenshots, fixed).
+
+Not done or not tested:
+- Status words still the default ones (question 5 below)
+- No live refresh when another admin changes the same complaint (Day 5 WebSocket)
+- Malware scanning; Edge/Firefox; screen readers; HTTPS; offline install
+
 ## Day 3: done (backend and frontend)
 Backend (`dev-backend`, merged into `dev-frontend`):
 - Migration 0003 `attachments`; complaint create, list (newest first, paged), view
@@ -76,4 +105,5 @@ Report and chat assistant were added to the 10 days. If late, drop suggestions w
 typing and the dashboard first.
 
 ## First task next session
-Day 4: admin queue with filters, assignment, status rules, comments, history.
+Day 5: notifications (bell, WebSocket live refresh) and the Word report of complaints
+and action taken between a start and end date.
