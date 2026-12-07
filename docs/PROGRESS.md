@@ -1,5 +1,33 @@
 # Progress diary
 
+## Day 7: done (solutions and knowledge), 7 Dec 2026, Windows only
+Branch `feat/day-07-knowledge` (from `feat/day-06-notifications-reports`). Linux work stays parked
+on `fix/linux-release-tests` (decision 13).
+
+Built:
+- Solutions with numbered versions (draft, waiting, approved, sent back, replaced). A draft is
+  private to its author; a version is frozen once sent for approval; changes mean a new version.
+- Independent approval: only an approver, never the author, and the super admin has no bypass.
+  Checked in code and by the database (one open and one approved version per solution; the
+  reviewer is never the author).
+- Step-up: approve and retire need the password again, with the sign-in attempt limit.
+- Retire (hidden, reason + password) and restore (new version that must be approved).
+- Documents on a version: PDF, DOCX, PPTX, TXT (content checked; old .doc/.ppt refused).
+- Keyword search over approved versions of active solutions only; team separation; employees no access.
+- Approvals screen, Solutions list/editor/detail, Contact Us (super admin edits), About, Docs.
+- Migration 0007 (up and down tested). API v0.7, DECISIONS 20-27, SECURITY updated.
+  `docs/API.md` changed by the agent alone because the second developer has not joined (solo mode).
+
+Tests: **287 backend** (51 new), **67 browser** (8 new), lint and type check clean.
+Found and fixed: team "uncertain" gave 403 instead of 422; a Day 4 browser test that could grab the
+wrong "Action by" element; a Day 7 test that matched the same sentence twice.
+
+Not done / not tested: Edge and Firefox; opening the documents in real Office; malware scanning;
+second computer; screen reader. Meaning-based search is Day 8.
+Next: Day 8, the AI (adapter file, embeddings, drafts with sources, chat). Needs the Ollama
+service and models: I must ask before downloading anything.
+
+
 ## Day 6: done (notifications, reports, "Is it fixed?"), 7 Dec 2026, Windows only
 Branch `feat/day-06-notifications-reports` (from `fix/linux-release-tests`). Owner: run on
 Windows until told to switch to Linux (decision 13); the Linux work is committed and pushed

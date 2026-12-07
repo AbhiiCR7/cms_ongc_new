@@ -126,7 +126,13 @@ export function NotificationBell() {
               {data.items.map((notice) => (
                 <li key={notice.id}>
                   <Link
-                    to={notice.complaint_id ? `/complaints/${notice.complaint_id}` : '/'}
+                    to={
+                      notice.complaint_id
+                        ? `/complaints/${notice.complaint_id}`
+                        : notice.solution_id
+                          ? `/solutions/${notice.solution_id}`
+                          : '/'
+                    }
                     onClick={() => opened(notice)}
                     className={cn('block rounded-md p-2 hover:bg-muted', !notice.read_at && 'font-semibold')}
                   >

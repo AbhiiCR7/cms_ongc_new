@@ -83,10 +83,16 @@ export const MAX_DESCRIPTION = 5000
 export const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.pdf', '.pptx', '.txt']
 export const ALLOWED_LABEL = 'JPG, PNG, PDF, PPTX or TXT'
 
-export function fileProblem(file: File): string | null {
+export interface FileRules {
+  extensions: string[]
+  label: string
+}
+export const COMPLAINT_FILES: FileRules = { extensions: ALLOWED_EXTENSIONS, label: ALLOWED_LABEL }
+
+export function fileProblem(file: File, rules: FileRules = COMPLAINT_FILES): string | null {
   const dot = file.name.lastIndexOf('.')
   const extension = dot >= 0 ? file.name.slice(dot).toLowerCase() : ''
-  if (!ALLOWED_EXTENSIONS.includes(extension)) return `Use ${ALLOWED_LABEL}.`
+  if (!rules.extensions.includes(extension)) return `Use ${rules.label}.`
   if (file.size === 0) return 'The file is empty.'
   if (file.size > MAX_FILE_MB * 1024 * 1024) return `Larger than ${MAX_FILE_MB} MB.`
   return null

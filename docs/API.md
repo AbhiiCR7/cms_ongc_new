@@ -1,4 +1,4 @@
-# API contract (draft v0.6, both developers must agree)
+# API contract (draft v0.7, both developers must agree)
 
 ## Common rules
 - Base path `/api/v1` (since Day 5; `/api/...` without `v1` no longer exists). JSON, except file uploads (`multipart/form-data`).
@@ -152,13 +152,24 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /notifications/{id}/read | signed in | 204; someone else's or missing: 404 | 6 |
 | POST /notifications/read-all | signed in | 204; marks all of the caller's own | 6 |
 | WS /ws | signed in | server pushes events (see "Live events"); no messages are read from the browser | 6 |
-| GET, POST /solutions | admin, approver | `{title, category, body, complaint_id?}` | 6 |
-| POST /solutions/{id}/versions | admin | new draft version | 6 |
-| POST /versions/{id}/files | author | upload document | 6 |
-| POST /versions/{id}/submit | author | draft → pending | 6 |
-| POST /versions/{id}/approve | approver, not author | 204 | 6 |
-| POST /versions/{id}/reject | approver, not author | `{reason}` | 6 |
-| GET /search?q= | admin | approved solutions with score | 7 |
+| GET /solutions?status=&team=&q=&waiting=&page=&page_size= | `solutions.view` | `{items: [SolutionRow], total, page, page_size}`; only solutions of the caller's teams with a version the caller may see | 7 |
+| POST /solutions | writer of that team | `{title, team: hardware or software, body, complaint_id?}` → Solution (201), version 1 is a private draft | 7 |
+| GET /solutions/{id} | `solutions.view`, own team | Solution with the versions the caller may see; others: 404 | 7 |
+| POST /solutions/{id}/versions | writer | new draft copied from the latest version (words and documents); 409 `version_open` if one is being written or reviewed, 409 `solution_retired` | 7 |
+| PATCH /versions/{id} | author | `{title?, body?}` on a draft; 409 `version_frozen` after submit | 7 |
+| POST /versions/{id}/files | author | one document, field `file`: PDF, DOCX, PPTX, TXT; draft only; 5 per version | 7 |
+| DELETE /versions/{id}/files/{file_id} | author | 204; draft only; the stored file stays | 7 |
+| GET /solution-files/{id} | same as the version | download (attachment, nosniff, audited) | 7 |
+| POST /versions/{id}/submit | author | draft → pending; tells the approvers | 7 |
+| POST /versions/{id}/withdraw | author | pending → draft | 7 |
+| POST /versions/{id}/approve | `solutions.approve`, never the author | `{password}` (step-up) → Solution; older approved version becomes `superseded`; a retired solution becomes active | 7 |
+| POST /versions/{id}/reject | `solutions.approve`, never the author | `{reason}` (5-1000 characters) → Solution | 7 |
+| POST /solutions/{id}/retire | `solutions.retire`, own team | `{password, reason}` → Solution; no longer searchable | 7 |
+| POST /solutions/{id}/restore | writer | starts a new draft; the solution is live again only when it is approved | 7 |
+| GET /approvals | `solutions.approve` | pending versions of the caller's teams, oldest first, never the caller's own | 7 |
+| GET /search?q= | `solutions.view` | keyword search (every word, title or text) over approved versions of active solutions of the caller's teams; `[{solution_id, version_id, title, team, snippet, score}]` | 7 |
+| GET /contacts | signed in | Contact Us list in order | 7 |
+| POST, PATCH, DELETE /contacts[/{id}] | `contacts.manage` (super admin) | `{name, position?, email?, phone?, sort_order?}` | 7 |
 | POST /complaints/{id}/feedback | owner only | `{version, solved, reason?}` on a RESOLVED complaint → Complaint. `true` closes it; `false` reopens it and needs `reason` (5-1000 characters), which is also added as a message | 6 |
 | GET /complaints/{id}/draft | admin of category | draft, sources, score | 8 |
 | POST /drafts/{id}/approve | admin of category | `{text}` (may be edited) | 8 |
@@ -171,6 +182,28 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 
 Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 `software` and `uncertain`; `super_admin` sees all.
+
+## Day 7 rules
+- **Version states:** `draft` (only the author, and the super admin, can see it) → `pending`
+  (frozen; visible to the team and approvers) → `approved` (live) or `rejected` (with reason).
+  A newer approval turns the old `approved` into `superseded`. Changing words after submit
+  means a new version and a new approval. The database allows one open (draft or pending)
+  and one approved version per solution, and refuses a reviewer who is the author.
+- **Visibility:** hardware admin: hardware solutions; software admin: software; super admin
+  and approvers: both. Another team's solution answers 404. Employees get 403 (they read
+  approved answers through their own complaint, from Day 8).
+- **Step-up:** approve and retire need `password`. A wrong one is 403 `step_up_failed`; the same
+  limit as sign-in applies (5 mistakes in 15 minutes, then 429 `too_many_attempts`).
+- **Errors:** 403 `own_solution` (author reviewing own version), 409 `not_pending`, `not_active`,
+  `not_retired`, `version_open`, `version_frozen`, `solution_retired`, `too_many_files`.
+- **Search:** only `approved` versions of `active` solutions. Drafts, pending, rejected,
+  superseded and retired never appear. `%` and `_` are plain characters.
+- **Retire and restore:** nothing is deleted. A retired solution comes back only when a new
+  version is approved ("restore by new reviewed version").
+- **Complaint link:** `complaint_id` must be a complaint the caller's team handles. Approving a
+  solution does not change that complaint.
+- **Notifications** now carry `solution_id` (null for complaints); types `solution.pending`,
+  `solution.approved`, `solution.rejected`.
 
 ## Day 6 rules
 - **Notification** `{id, type, complaint_id, message, created_at, read_at}`. A person gets

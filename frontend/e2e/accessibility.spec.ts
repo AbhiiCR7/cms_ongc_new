@@ -110,10 +110,10 @@ async function audit(page: Page): Promise<Problem[]> {
 }
 
 const PAGES: [string, string[]][] = [
-  ['spicuser', ['/home', '/new', '/profile']],
-  ['swadmin', ['/queue', '/report']],
-  ['superadmin', ['/users', '/queue']],
-  ['approver', ['/approvals']],
+  ['spicuser', ['/home', '/new', '/profile', '/contact', '/about', '/docs']],
+  ['swadmin', ['/queue', '/report', '/solutions', '/solutions/new', '/docs']],
+  ['superadmin', ['/users', '/queue', '/contact']],
+  ['approver', ['/approvals', '/solutions', '/docs']],
 ]
 
 for (const theme of ['light', 'dark'] as const) {
@@ -253,6 +253,77 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Notifications, \d+ unread$/ }).click()
     await expect(page.getByText('Mark all read')).toBeVisible()
     found.push(...(await audit(page)).map((p) => ({ ...p, where: `open bell: ${p.where}` })))
+    expect(found, JSON.stringify(found, null, 1)).toEqual([])
+  })
+}
+
+// Solution pages after something happens: the draft editor, the approver's two forms
+// and the retire form.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the solution editor, review and retire forms pass the checks (${theme} mode)`, async ({
+    page,
+    browser,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme)
+    const headers = { 'X-Requested-With': 'smartdesk' }
+    const tag = `${theme}${Date.now().toString(36)}`
+
+    // The software admin writes three solutions through the API (fast).
+    const other = await browser.newContext()
+    await other.addInitScript((t) => localStorage.setItem('theme', t), theme)
+    const writer = await other.newPage()
+    await writer.emulateMedia({ colorScheme: theme })
+    await signIn(writer, 'swadmin')
+    async function create(title: string) {
+      const made = await writer.request.post('/api/v1/solutions', {
+        headers,
+        data: { title: `${title} ${tag}`, team: 'software', body: 'Step one. Step two.' },
+      })
+      expect(made.status()).toBe(201)
+      const body = await made.json()
+      return { id: body.id as number, version: body.versions[0].id as number }
+    }
+    const draft = await create('Draft')
+    const pending = await create('Pending')
+    await writer.request.post(`/api/v1/versions/${pending.version}/submit`, { headers })
+    const live = await create('Live')
+    await writer.request.post(`/api/v1/versions/${live.version}/submit`, { headers })
+
+    await signIn(page, 'approver')
+    const approved = await page.request.post(`/api/v1/versions/${live.version}/approve`, {
+      headers,
+      data: { password: PASSWORD },
+    })
+    expect(approved.status()).toBe(200)
+
+    const found: Problem[] = []
+    const check = async (where: string) =>
+      found.push(...(await audit(page)).map((p) => ({ ...p, where: `${where}: ${p.where}` })))
+
+    // The approver's side.
+    await page.goto(`/solutions/${pending.id}`)
+    await expect(page.getByRole('heading', { name: 'Version 1' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await check('pending solution')
+    await page.getByRole('button', { name: 'Approve…' }).click()
+    await expect(page.getByLabel('Type your password to approve')).toBeVisible()
+    await check('approve form')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Send back…' }).click()
+    await expect(page.getByLabel('What must the author change?')).toBeVisible()
+    await check('send-back form')
+
+    // The writer's side.
+    await writer.goto(`/solutions/${draft.id}`)
+    await expect(writer.getByLabel('Solution steps')).toBeVisible()
+    await writer.waitForLoadState('networkidle')
+    found.push(...(await audit(writer)).map((p) => ({ ...p, where: `draft editor: ${p.where}` })))
+    await writer.goto(`/solutions/${live.id}`)
+    await writer.getByRole('button', { name: 'Retire this solution…' }).click()
+    await expect(writer.getByLabel('Type your password to retire')).toBeVisible()
+    found.push(...(await audit(writer)).map((p) => ({ ...p, where: `retire form: ${p.where}` })))
+    await other.close()
     expect(found, JSON.stringify(found, null, 1)).toEqual([])
   })
 }

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.auth.passwords import hash_password
 from app.config import settings
 from app.db import make_engine
-from app.models import Role, User
+from app.models import Contact, Role, User
 
 FAKE_USERS = [
     ("superadmin", "Test Super Admin", "IT", Role.SUPER_ADMIN),
@@ -22,6 +22,14 @@ FAKE_USERS = [
     ("approver", "Test Approver", "IT", Role.APPROVER),
     ("spicuser", "Test SPIC User", "SPIC", Role.EMPLOYEE),
     ("gguser", "Test G&G User", "G&G", Role.EMPLOYEE),
+]
+
+
+# Fake Contact Us lines (the super admin edits the real ones on screen).
+FAKE_CONTACTS = [
+    ("Test Hardware Admin", "Hardware support", "hwadmin@example.invalid", "000-0000-01", 1),
+    ("Test Software Admin", "Software support", "swadmin@example.invalid", "000-0000-02", 2),
+    ("Test Super Admin", "System administrator", "superadmin@example.invalid", "000-0000-03", 3),
 ]
 
 
@@ -40,6 +48,9 @@ def seed(db: Session, password: str) -> list[str]:
             )
         )
         created.append(username)
+    if db.scalar(select(Contact.id).limit(1)) is None:
+        for name, position, email, phone, order in FAKE_CONTACTS:
+            db.add(Contact(name=name, position=position, email=email, phone=phone, sort_order=order))
     db.commit()
     return created
 

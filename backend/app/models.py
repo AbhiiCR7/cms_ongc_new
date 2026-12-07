@@ -6,6 +6,7 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    UniqueConstraint,
     DateTime,
     ForeignKey,
     false,
@@ -46,6 +47,19 @@ class Status(StrEnum):
     RESOLVED = "RESOLVED"
     CLOSED = "CLOSED"
     REOPENED = "REOPENED"
+
+
+class SolutionStatus(StrEnum):
+    ACTIVE = "active"
+    RETIRED = "retired"  # hidden and never searchable until a new version is approved
+
+
+class VersionStatus(StrEnum):
+    DRAFT = "draft"  # being written; only the author sees it
+    PENDING = "pending"  # waiting for an approver; frozen
+    APPROVED = "approved"  # the current published version
+    REJECTED = "rejected"  # sent back with a reason
+    SUPERSEDED = "superseded"  # an older approved version, replaced by a newer one
 
 
 class Priority(StrEnum):
@@ -271,6 +285,7 @@ class Notification(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)  # recipient
     type: Mapped[str] = mapped_column(String(30))  # for example "complaint.resolved"
     complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"))
+    solution_id: Mapped[int | None] = mapped_column(ForeignKey("solutions.id"))
     message: Mapped[str] = mapped_column(String(300))
     created_at: Mapped[datetime] = timestamp()
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -287,3 +302,103 @@ class OutboxEvent(Base):
     type: Mapped[str] = mapped_column(String(30))
     payload: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = timestamp(index=True)
+
+
+class Solution(Base):
+    """A reusable fix. The words live in its versions; a retired solution is hidden."""
+
+    __tablename__ = "solutions"
+    __table_args__ = (
+        CheckConstraint("team IN ('hardware', 'software')", name="team"),
+        CheckConstraint(one_of("status", SolutionStatus), name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))  # the title of the latest approved version
+    team: Mapped[str] = mapped_column(String(10), index=True)
+    status: Mapped[str] = mapped_column(String(10), server_default=SolutionStatus.ACTIVE.value)
+    complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"))  # written from
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = timestamp()
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retired_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    retire_reason: Mapped[str | None] = mapped_column(Text)
+
+    created_by: Mapped[User] = relationship(foreign_keys=[created_by_id])
+    versions: Mapped[list["SolutionVersion"]] = relationship(
+        back_populates="solution", order_by="SolutionVersion.number"
+    )
+
+
+class SolutionVersion(Base):
+    """One wording of a solution. After submit it never changes: an edit is a new version."""
+
+    __tablename__ = "solution_versions"
+    __table_args__ = (
+        UniqueConstraint("solution_id", "number", name="uq_solution_versions_number"),
+        CheckConstraint(one_of("status", VersionStatus), name="status"),
+        CheckConstraint("length(btrim(title)) > 0 AND length(btrim(body)) > 0", name="content"),
+        # Separation of duties, enforced by the database itself.
+        CheckConstraint("reviewed_by_id IS NULL OR reviewed_by_id <> author_id", name="reviewer"),
+        # At most one version being written or reviewed, and one published, per solution.
+        Index(
+            "uq_solution_versions_open", "solution_id", unique=True,
+            postgresql_where=text("status IN ('draft', 'pending')"),
+        ),
+        Index(
+            "uq_solution_versions_approved", "solution_id", unique=True,
+            postgresql_where=text("status = 'approved'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id"), index=True)
+    number: Mapped[int]
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), server_default=VersionStatus.DRAFT.value)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = timestamp()
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+
+    solution: Mapped[Solution] = relationship(back_populates="versions")
+    author: Mapped[User] = relationship(foreign_keys=[author_id])
+    reviewed_by: Mapped[User | None] = relationship(foreign_keys=[reviewed_by_id])
+    files: Mapped[list["SolutionFile"]] = relationship(
+        back_populates="version", order_by="SolutionFile.id"
+    )
+
+
+class SolutionFile(Base):
+    """A document attached to a version. A new version shares the stored file of the old one."""
+
+    __tablename__ = "solution_files"
+    __table_args__ = (CheckConstraint("size_bytes > 0", name="size"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("solution_versions.id"), index=True)
+    original_name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    stored_name: Mapped[str] = mapped_column(String(80))  # not unique: versions share files
+    uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = timestamp()
+
+    version: Mapped[SolutionVersion] = relationship(back_populates="files")
+
+
+class Contact(Base):
+    """A line of the Contact Us page. Edited by the super admin."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[str | None] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(120))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    sort_order: Mapped[int] = mapped_column(server_default="0")

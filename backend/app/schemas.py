@@ -201,6 +201,7 @@ class NotificationOut(BaseModel):
     id: int
     type: str
     complaint_id: int | None
+    solution_id: int | None = None
     message: str
     created_at: datetime
     read_at: datetime | None

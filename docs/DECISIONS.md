@@ -22,6 +22,14 @@
 | 17 | 2026-12-07 | An open WebSocket never refreshes the session's "last seen" | Otherwise an open tab would keep an idle session alive for ever |
 | 18 | 2026-12-07 | New package `openpyxl 3.1.5` (+ `et-xmlfile`) for Excel files | Approved by the owner; pure Python, works offline |
 | 19 | 2026-12-07 | "Did this solve your problem?" answered only by the person who raised it; Yes closes, No reopens with a reason | Brief: employee confirms fixed or reopens with reason |
+| 20 | 2026-12-07 | Knowledge stays separate from complaints: approving a solution (even one written from a complaint) never changes the complaint | Owner's answer; brief allows separating knowledge approval from ticket resolution |
+| 21 | 2026-12-07 | Solution documents: PDF, DOCX, PPTX, TXT (content must match, 20 MB, 5 per version). Old .doc and .ppt refused with a clear message | Owner's answer; old formats can hide macros and need an isolated converter |
+| 22 | 2026-12-07 | Step-up: approve and retire need the password typed again; wrong tries counted like sign-in (5 in 15 minutes) | Owner's answer; closes a known security gap |
+| 23 | 2026-12-07 | Contact Us, About, Docs: neutral content that invents no policy; contacts editable by the super admin; fake contacts only in demo data | Owner's answer |
+| 24 | 2026-12-07 | A version is frozen from "pending" on; edits make a new version; approved text is never changed. Enforced in the database (one open, one approved version per solution; reviewer is never the author) | Brief: immutable approval, edits invalidate prior approval |
+| 25 | 2026-12-07 | Restore means "start a new version and get it approved"; a retired solution stays hidden until then | Brief: restore by new reviewed version |
+| 26 | 2026-12-07 | Solutions have only the hardware and software teams (no "uncertain"); a writer works only in their own team; the super admin writes in both but cannot approve | Teams own their knowledge; decision 10 |
+| 27 | 2026-12-07 | Keyword search (every word) in Day 7; meaning-based search is Day 8 | Plan: Day 8 adds bge-m3 |
 
 ## Open questions (blocking items marked)
 1. What status words does the existing CMS use? (SOLVED/UNSOLVED mapping to be documented.)

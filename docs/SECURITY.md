@@ -9,8 +9,11 @@
 | Read/write internal notes | - | own team | own team | - | all |
 | Manage users | - | - | - | - | `users.manage` |
 | Manage team members | - | - | - | - | `teams.manage` |
-| Draft solutions (Day 7) | - | `solutions.draft` | `solutions.draft` | - | `solutions.draft` |
-| Approve solutions (Day 7) | - | - | - | `solutions.approve`, never own | - |
+| See solutions (Day 7) | - | `solutions.view`, own team | `solutions.view`, own team | `solutions.view`, both teams | `solutions.view`, both teams |
+| Write solutions | - | `solutions.draft`, own team | `solutions.draft`, own team | - | `solutions.draft`, both teams |
+| Approve or send back | - | - | - | `solutions.approve`, never own | - (no bypass) |
+| Retire a solution | - | `solutions.retire`, own team | `solutions.retire`, own team | - | `solutions.retire` |
+| Edit Contact Us | - | - | - | - | `contacts.manage` |
 
 The table rows for users, teams and solutions come from `role_permissions`.
 Complaint access is decided in `backend/app/complaints/access.py`.
@@ -32,10 +35,20 @@ Complaint access is decided in `backend/app/complaints/access.py`.
 - Reports: permission `reports.view`, only the caller's teams and SPIC users, every download
   audited, `no-store`, formulas in complaint text stored as plain text, control characters removed.
 - "Is it fixed?": only the owner, only on RESOLVED, version checked.
+- Knowledge: drafts private to the author; a team sees only its own solutions (others answer 404);
+  employees have no access; versions frozen from "pending"; the reviewer can never be the author
+  (checked in code and by a database constraint); one open and one approved version per solution
+  (database); only approved versions of active solutions are searchable.
+- Step-up: approving and retiring need the password again, with the same attempt limit as sign-in,
+  and wrong tries are written to the audit log.
+- Solution documents: PDF, DOCX, PPTX, TXT only, content checked, random stored names, downloads
+  as attachment with `nosniff`, visibility same as the version, every download audited.
 
 ## Known gaps (not yet done)
 - No malware scanning of uploads (needs an approved scanner; production must refuse uploads without one).
-- No step-up authentication for sensitive actions (planned with solutions, Day 7).
+- Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet.
+- Solution documents are not scanned for malware (same gap as complaint files).
+- Solution text is shown as plain text, never as HTML; documents are not opened or converted on the server yet (Day 8 will, in a parser with limits).
 - Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
 - Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).
 - HTTPS and the offline install are not tested yet (Day 10).

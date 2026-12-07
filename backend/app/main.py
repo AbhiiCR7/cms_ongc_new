@@ -15,6 +15,8 @@ from app.complaints import router as complaints_router
 from app.config import Settings, settings
 from app.db import database_is_up, make_engine
 from app.errors import error_response, install_error_handlers
+from app.knowledge import contacts as contacts_router
+from app.knowledge import router as knowledge_router
 from app.notifications import live
 from app.notifications import router as notifications_router
 from app.reports import router as reports_router
@@ -103,6 +105,8 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(feedback_router.router)
     app.include_router(notifications_router.router)
     app.include_router(reports_router.router)
+    app.include_router(knowledge_router.router)
+    app.include_router(contacts_router.router)
     return app
 
 

@@ -199,7 +199,10 @@ test('changing the issue type hands the complaint to the other team', async ({ p
   await signIn(page, 'hwadmin')
   await searchQueue(page, description)
   await page.getByRole('link', { name: `Open complaint ${id}` }).click()
-  await page.getByLabel('Action by').selectOption({ label: 'Test Hardware Admin' })
+  // Wait for the complaint page first: the queue also has a checkbox whose label contains
+  // "Action by", and an exact label keeps the two apart.
+  await expect(page.getByRole('heading', { name: `Complaint #${id}` })).toBeVisible()
+  await page.getByLabel('Action by', { exact: true }).selectOption({ label: 'Test Hardware Admin' })
   await button(page, 'Save changes').click()
   await expect(page.getByText('Changes saved.')).toBeVisible()
   await expect(page.getByText('Assigned', { exact: true }).first()).toBeVisible()

@@ -32,17 +32,23 @@ def handlers(db: Session, complaint: Complaint) -> list[User]:
 
 def notify(
     db: Session,
-    complaint: Complaint,
+    complaint: Complaint | None,
     kind: str,
     message: str,
     recipients: Iterable[User | None],
     actor: User,
+    *,
+    solution_id: int | None = None,
 ) -> int:
     """Never tells people about their own action. Returns how many were told."""
     people = {p.id: p for p in recipients if p is not None and p.active and p.id != actor.id}
     for user_id in sorted(people):
         note = Notification(
-            user_id=user_id, type=kind, complaint_id=complaint.id, message=message[:300]
+            user_id=user_id,
+            type=kind,
+            complaint_id=complaint.id if complaint else None,
+            solution_id=solution_id,
+            message=message[:300],
         )
         db.add(note)
         db.flush()  # gives note.id
@@ -53,7 +59,8 @@ def notify(
                 payload={
                     "type": kind,
                     "notification_id": note.id,
-                    "complaint_id": complaint.id,
+                    "complaint_id": complaint.id if complaint else None,
+                    "solution_id": solution_id,
                     "message": note.message,
                 },
             )

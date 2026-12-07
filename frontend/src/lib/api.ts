@@ -93,6 +93,7 @@ export interface Notice {
   id: number
   type: string
   complaint_id: number | null
+  solution_id: number | null
   message: string
   created_at: string
   read_at: string | null
@@ -101,6 +102,84 @@ export interface Notice {
 export interface NoticeList {
   items: Notice[]
   unread: number
+}
+
+export type VersionStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'superseded'
+export type SolutionTeam = 'hardware' | 'software'
+
+export interface SolutionVersion {
+  id: number
+  number: number
+  title: string
+  body: string
+  status: VersionStatus
+  author: PersonRef
+  created_at: string
+  submitted_at: string | null
+  reviewed_by: PersonRef | null
+  reviewed_at: string | null
+  reject_reason: string | null
+  files: FileInfo[]
+  can_edit: boolean
+  can_submit: boolean
+  can_withdraw: boolean
+  can_review: boolean
+}
+
+export interface Solution {
+  id: number
+  title: string
+  team: SolutionTeam
+  status: 'active' | 'retired'
+  complaint_id: number | null
+  created_by: PersonRef
+  created_at: string
+  retired_at: string | null
+  retire_reason: string | null
+  current_version_id: number | null
+  versions: SolutionVersion[]
+  can_new_version: boolean
+  can_retire: boolean
+  can_restore: boolean
+}
+
+export interface SolutionRow {
+  id: number
+  title: string
+  team: SolutionTeam
+  status: 'active' | 'retired'
+  latest_status: VersionStatus
+  latest_version_id: number
+  updated_at: string
+  author: PersonRef
+}
+
+export interface ReviewRow {
+  version_id: number
+  solution_id: number
+  title: string
+  team: SolutionTeam
+  number: number
+  author: PersonRef
+  submitted_at: string | null
+}
+
+export interface SearchHit {
+  solution_id: number
+  version_id: number
+  title: string
+  team: SolutionTeam
+  snippet: string
+  score: number
+}
+
+export interface Contact {
+  id: number
+  name: string
+  position: string | null
+  email: string | null
+  phone: string | null
+  sort_order: number
 }
 
 export class ApiError extends Error {
@@ -206,6 +285,10 @@ export function uploadFile(
 
 export function fileUrl(id: number) {
   return `/api/v1/files/${id}`
+}
+
+export function solutionFileUrl(id: number) {
+  return `/api/v1/solution-files/${id}`
 }
 
 export function messageOf(error: unknown) {

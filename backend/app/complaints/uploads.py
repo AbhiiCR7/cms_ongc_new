@@ -22,6 +22,7 @@ from app.config import Settings
 from app.errors import ApiError
 
 PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 ALLOWED_TYPES = {
     ".jpg": "image/jpeg",
@@ -32,6 +33,16 @@ ALLOWED_TYPES = {
     ".txt": "text/plain",
 }
 ALLOWED_LABEL = "JPG, PNG, PDF, PPTX or TXT"
+
+# Documents attached to solutions (Day 7). Old .doc and .ppt are not accepted: they
+# can hide macros and need an isolated converter first.
+SOLUTION_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": DOCX_TYPE,
+    ".pptx": PPTX_TYPE,
+    ".txt": "text/plain",
+}
+SOLUTION_LABEL = "PDF, DOCX, PPTX or TXT"
 
 CHUNK = 1024 * 1024
 PNG_START = b"\x89PNG\r\n\x1a\n"
@@ -61,7 +72,8 @@ def clean_filename(name: str | None) -> str:
     return name or "file"
 
 
-def _is_pptx(path: Path) -> bool:
+def _is_ooxml(path: Path, folder: str) -> bool:
+    """A real Office file is a zip with [Content_Types].xml and a ppt/ or word/ folder."""
     try:
         with zipfile.ZipFile(path) as archive:
             entries = archive.infolist()
@@ -72,7 +84,7 @@ def _is_pptx(path: Path) -> bool:
             names = {entry.filename for entry in entries}
     except (zipfile.BadZipFile, OSError):
         return False
-    return "[Content_Types].xml" in names and any(n.startswith("ppt/") for n in names)
+    return "[Content_Types].xml" in names and any(n.startswith(folder) for n in names)
 
 
 def _is_text(path: Path) -> bool:
@@ -91,7 +103,9 @@ def _content_matches(content_type: str, head: bytes, path: Path) -> bool:
     if content_type == "application/pdf":
         return b"%PDF-" in head[:1024]
     if content_type == PPTX_TYPE:
-        return _is_pptx(path)
+        return _is_ooxml(path, "ppt/")
+    if content_type == DOCX_TYPE:
+        return _is_ooxml(path, "word/")
     return _is_text(path)
 
 
@@ -99,12 +113,17 @@ def reject(message: str) -> ApiError:
     return ApiError(400, "file_rejected", message)
 
 
-def save_upload(upload: UploadFile, config: Settings) -> StoredFile:
+def save_upload(
+    upload: UploadFile,
+    config: Settings,
+    types: dict[str, str] = ALLOWED_TYPES,
+    label: str = ALLOWED_LABEL,
+) -> StoredFile:
     original_name = clean_filename(upload.filename)
     extension = os.path.splitext(original_name)[1].lower()
-    content_type = ALLOWED_TYPES.get(extension)
+    content_type = types.get(extension)
     if content_type is None:
-        raise reject(f"This file type is not allowed. Use {ALLOWED_LABEL}.")
+        raise reject(f"This file type is not allowed. Use {label}.")
 
     folder = config.upload_path
     folder.mkdir(parents=True, exist_ok=True)

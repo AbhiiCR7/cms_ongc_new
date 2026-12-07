@@ -18,3 +18,8 @@ export const HOME_PATH: Record<Role, string> = {
   approver: '/approvals',
   super_admin: '/users',
 }
+
+// People who open the Solutions pages: support staff and approvers (employees do not).
+export const KNOWLEDGE_VIEWERS: Role[] = [...STAFF, 'approver']
+// People who write solutions.
+export const KNOWLEDGE_WRITERS: Role[] = STAFF

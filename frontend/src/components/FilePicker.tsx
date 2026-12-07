@@ -2,7 +2,7 @@
 import { FileText, Paperclip, Upload, X } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { ALLOWED_EXTENSIONS, ALLOWED_LABEL, fileProblem, formatSize, MAX_FILE_MB } from '@/lib/complaints'
+import { COMPLAINT_FILES, fileProblem, formatSize, MAX_FILE_MB, type FileRules } from '@/lib/complaints'
 import { cn } from '@/lib/utils'
 
 // A simple counter for list keys. (crypto.randomUUID is not available on plain
@@ -22,9 +22,19 @@ interface Props {
   disabled?: boolean
   onAdd: (files: PickedFile[]) => void
   onRemove?: (key: string) => void
+  rules?: FileRules // which files are allowed (default: complaint files)
+  noun?: string // "complaint" or "version", for the "at most" message
 }
 
-export function FilePicker({ files, max, disabled, onAdd, onRemove }: Props) {
+export function FilePicker({
+  files,
+  max,
+  disabled,
+  onAdd,
+  onRemove,
+  rules = COMPLAINT_FILES,
+  noun = 'complaint',
+}: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [rejected, setRejected] = useState<string[]>([])
@@ -36,11 +46,11 @@ export function FilePicker({ files, max, disabled, onAdd, onRemove }: Props) {
     const known = new Set(files.map((f) => `${f.file.name}:${f.file.size}`))
     for (const file of Array.from(list)) {
       const id = `${file.name}:${file.size}`
-      const problem = fileProblem(file)
+      const problem = fileProblem(file, rules)
       if (problem) problems.push(`${file.name}: ${problem}`)
       else if (known.has(id)) continue
       else if (files.length + accepted.length >= max)
-        problems.push(`${file.name}: a complaint can have at most ${max} files.`)
+        problems.push(`${file.name}: a ${noun} can have at most ${max} files.`)
       else {
         known.add(id)
         accepted.push({ key: `file-${++nextKey}`, file })
@@ -78,13 +88,13 @@ export function FilePicker({ files, max, disabled, onAdd, onRemove }: Props) {
           Choose files
         </Button>
         <p className="text-sm text-muted-foreground">
-          {ALLOWED_LABEL}, up to {MAX_FILE_MB} MB each.
+          {rules.label}, up to {MAX_FILE_MB} MB each.
         </p>
         <input
           ref={input}
           type="file"
           multiple
-          accept={ALLOWED_EXTENSIONS.join(',')}
+          accept={rules.extensions.join(',')}
           aria-label="Attach files"
           tabIndex={-1}
           className="sr-only"

@@ -1,26 +1,8 @@
-// Small pages. Approvals arrive on Day 6.
+// Small pages.
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/context'
-import { Empty } from '@/components/states'
 import { Card } from '@/components/ui/card'
 import { ROLE_LABELS } from '@/lib/roles'
-
-function Placeholder({ title, note }: { title: string; note: string }) {
-  return (
-    <>
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <Card>
-        <Empty title="Nothing to show yet">
-          <p>{note}</p>
-        </Empty>
-      </Card>
-    </>
-  )
-}
-
-export function Approvals() {
-  return <Placeholder title="Approvals" note="Solution approvals are coming soon." />
-}
 
 export function Profile() {
   const { user } = useAuth()
