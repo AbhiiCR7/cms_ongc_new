@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     postgres_db: str = "smartdesk"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5433
+    # Connections per server process. pool + overflow should cover the 40 request
+    # threads of one process, or requests queue for a connection (seen in the load
+    # test). Total = WEB_WORKERS x (pool + overflow) must stay below max_connections.
+    db_pool_size: int = 20
+    db_max_overflow: int = 20
+    db_pool_timeout: int = 10  # seconds to wait for a free connection, then 503
 
     session_hours: int = 8
     session_idle_minutes: int = 60

@@ -1,0 +1,209 @@
+// Accessibility checks written for this project (no extra package):
+// labels, names, headings, language, text contrast (light and dark) and keyboard use.
+// They do NOT replace a test with a real screen reader (NVDA on Windows, Orca on Linux).
+import { expect, test, type Page } from '@playwright/test'
+
+const PASSWORD = 'E2e-password-123'
+
+async function signIn(page: Page, username: string) {
+  await page.goto('/login')
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+}
+
+interface Problem {
+  rule: string
+  where: string
+}
+
+// Runs inside the page and lists every problem found.
+async function audit(page: Page): Promise<Problem[]> {
+  return page.evaluate(() => {
+    const problems: { rule: string; where: string }[] = []
+    const describe = (el: Element) =>
+      `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.textContent ?? '').trim().slice(0, 40)}"`
+    const visible = (el: Element) => {
+      const style = getComputedStyle(el)
+      const box = (el as HTMLElement).getBoundingClientRect()
+      return style.visibility !== 'hidden' && style.display !== 'none' && box.width > 0 && box.height > 0
+    }
+
+    if (!document.documentElement.lang) problems.push({ rule: 'page language', where: 'html' })
+    if (!document.title.trim()) problems.push({ rule: 'page title', where: 'title' })
+    const h1 = [...document.querySelectorAll('h1')].filter(visible)
+    if (h1.length !== 1) problems.push({ rule: `one h1 (found ${h1.length})`, where: location.pathname })
+
+    // Headings must not skip a level (h1 -> h3).
+    let last = 0
+    for (const h of [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(visible)) {
+      const level = Number(h.tagName[1])
+      if (last && level > last + 1) problems.push({ rule: 'heading level skipped', where: describe(h) })
+      last = level
+    }
+
+    const nameOf = (el: Element) => {
+      const labelledBy = el.getAttribute('aria-labelledby')
+      if (labelledBy) return labelledBy.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim()
+      return (
+        el.getAttribute('aria-label') ??
+        (el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent : null) ??
+        el.closest('label')?.textContent ??
+        el.getAttribute('title') ??
+        ''
+      ).trim()
+    }
+    for (const field of document.querySelectorAll('input:not([type=hidden]), select, textarea')) {
+      if (!nameOf(field)) problems.push({ rule: 'form field without label', where: describe(field) })
+    }
+    for (const control of document.querySelectorAll('button, a[href]')) {
+      if (!visible(control)) continue
+      const text = (control.textContent ?? '').trim() || control.getAttribute('aria-label') || control.getAttribute('title')
+      if (!text) problems.push({ rule: 'button/link without name', where: describe(control) })
+    }
+    for (const img of document.querySelectorAll('img')) {
+      if (!img.hasAttribute('alt')) problems.push({ rule: 'image without alt', where: img.src })
+    }
+
+    // Contrast (WCAG 2.1 AA): 4.5:1 for normal text, 3:1 for large text.
+    const parse = (c: string) => {
+      const m = c.match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/)
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null
+    }
+    const luminance = ([r, g, b]: number[]) => {
+      const f = (v: number) => {
+        v /= 255
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+      }
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+    }
+    const background = (el: Element | null): number[] => {
+      for (let node = el; node; node = node.parentElement) {
+        const c = parse(getComputedStyle(node).backgroundColor)
+        if (c && c[3] > 0.5) return c
+      }
+      return [255, 255, 255, 1]
+    }
+    const seen = new Set<string>()
+    for (const el of document.querySelectorAll('body *')) {
+      const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
+      if (!ownText || !visible(el)) continue
+      if ((el as HTMLButtonElement).disabled || el.closest('[disabled], [aria-disabled=true]')) continue
+      const style = getComputedStyle(el)
+      const fg = parse(style.color)
+      if (!fg) continue
+      const bg = background(el)
+      const [a, b] = [luminance(fg), luminance(bg)].sort((x, y) => y - x)
+      const ratio = (a + 0.05) / (b + 0.05)
+      const size = parseFloat(style.fontSize)
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700)
+      const needed = large ? 3 : 4.5
+      const key = `${style.color}|${bg.join(',')}`
+      if (ratio < needed && !seen.has(key)) {
+        seen.add(key)
+        problems.push({ rule: `contrast ${ratio.toFixed(2)} < ${needed}`, where: describe(el) })
+      }
+    }
+    return problems
+  })
+}
+
+const PAGES: [string, string[]][] = [
+  ['spicuser', ['/home', '/new', '/profile']],
+  ['swadmin', ['/queue']],
+  ['superadmin', ['/users', '/queue']],
+  ['approver', ['/approvals']],
+]
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`every main screen passes the checks (${theme} mode)`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme) // same key as src/lib/theme.ts
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const found: Problem[] = (await audit(page)).map((p) => ({ ...p, where: `/login: ${p.where}` }))
+    for (const [user, paths] of PAGES) {
+      await signIn(page, user)
+      for (const path of paths) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await page.waitForLoadState('networkidle')
+        found.push(...(await audit(page)).map((p) => ({ ...p, where: `${path}: ${p.where}` })))
+      }
+      // A complaint page, with the staff panel for admins.
+      if (user === 'spicuser' || user === 'swadmin') {
+        await page.goto(user === 'spicuser' ? '/home' : '/queue')
+        const first = page.getByRole('link', { name: /^Open complaint/ }).first()
+        if (await first.count()) {
+          await first.click()
+          await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+          await page.waitForLoadState('networkidle')
+          found.push(...(await audit(page)).map((p) => ({ ...p, where: `complaint: ${p.where}` })))
+        }
+      }
+      await page.getByRole('button', { name: 'Sign out' }).click()
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    }
+    expect(found, JSON.stringify(found, null, 1)).toEqual([])
+  })
+}
+
+test('the whole sign-in and raise-an-issue flow works with the keyboard only', async ({ page }) => {
+  await page.goto('/login')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Username')).toBeFocused()
+  await page.keyboard.type('spicuser')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Password')).toBeFocused()
+  await page.keyboard.type(PASSWORD)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+
+  // The first Tab reaches "Skip to content", which jumps over the menu.
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Skip to content' })
+  await expect(skip).toBeFocused()
+  const outline = await skip.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return s.outlineStyle !== 'none' || s.boxShadow !== 'none'
+  })
+  expect(outline, 'focused element must show a visible focus ring').toBe(true)
+
+  await page.goto('/new')
+  await page.getByLabel('Issue type').focus()
+  await page.keyboard.press('ArrowDown') // choose the first real type
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Describe the problem')).toBeFocused()
+  await page.keyboard.type('Keyboard only: monitor flickers')
+  // Tab on to the submit button and press Enter.
+  for (let i = 0; i < 6; i++) {
+    const name = await page.evaluate(() => document.activeElement?.textContent?.trim())
+    if (name === 'Submit complaint') break
+    await page.keyboard.press('Tab')
+  }
+  await expect(page.getByRole('button', { name: 'Submit complaint' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/complaints\/\d+$/)
+})
+
+test('the checks really catch problems (self-test)', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.innerHTML = `
+      <p style="color:#bbbbbb;background:#ffffff">Pale grey text</p>
+      <input type="text" id="nolabel">
+      <button style="width:24px;height:24px"></button>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+      <h4>Skipped heading levels</h4>`
+    document.body.appendChild(box)
+  })
+  const rules = (await audit(page)).map((p) => p.rule)
+  expect(rules.some((r) => r.startsWith('contrast'))).toBe(true)
+  expect(rules).toContain('form field without label')
+  expect(rules).toContain('button/link without name')
+  expect(rules).toContain('image without alt')
+  expect(rules).toContain('heading level skipped')
+})

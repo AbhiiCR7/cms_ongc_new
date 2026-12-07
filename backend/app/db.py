@@ -15,6 +15,9 @@ def make_engine(config: Settings) -> Engine:
     return create_engine(
         config.database_url,
         pool_pre_ping=True,
+        pool_size=config.db_pool_size,
+        max_overflow=config.db_max_overflow,
+        pool_timeout=config.db_pool_timeout,
         connect_args={"connect_timeout": 3},
     )
 

@@ -36,3 +36,7 @@ Thumbs.db
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Linux deployment
+deploy/certs/
+bundle/

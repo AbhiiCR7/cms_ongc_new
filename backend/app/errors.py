@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 
 log = logging.getLogger("smartdesk")
@@ -64,6 +65,16 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(
             request, 503, "database_unavailable", "The database is not reachable."
         )
+
+    @app.exception_handler(PoolTimeout)
+    def server_busy(request: Request, error: PoolTimeout):
+        # Every database connection is in use: say so quickly instead of hanging.
+        log.warning("[%s] no free database connection", request_id_of(request))
+        response = error_response(
+            request, 503, "server_busy", "The server is busy. Please try again in a moment."
+        )
+        response.headers["Retry-After"] = "5"
+        return response
 
     @app.exception_handler(Exception)
     def unexpected(request: Request, error: Exception):
