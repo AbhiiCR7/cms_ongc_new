@@ -152,7 +152,16 @@ export function ComplaintDetail() {
       </Card>
 
       {complaint.can_manage ? (
-        <ManagePanel complaint={complaint} onSaved={saved} />
+        <ManagePanel
+          complaint={complaint}
+          onSaved={saved}
+          onStale={() => {
+            load()
+            setNotice(
+              'Someone else changed this complaint a moment ago. The latest version is shown; please check it and try again.',
+            )
+          }}
+        />
       ) : (
         <Card>
           <h2 className="mb-2 text-lg font-semibold">Remark (action taken)</h2>

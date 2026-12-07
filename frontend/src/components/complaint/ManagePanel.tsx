@@ -28,21 +28,32 @@ import {
 interface Props {
   complaint: Complaint
   onSaved: (complaint: Complaint, notice: string) => void
+  onStale: () => void // someone else changed the complaint first: load the latest
 }
 
-export function ManagePanel({ complaint, onSaved }: Props) {
+// Someone else saved first: the server refuses, and we fetch the latest version.
+function isStale(error: unknown) {
+  return error instanceof ApiError && error.code === 'stale_version'
+}
+
+export function ManagePanel({ complaint, onSaved, onStale }: Props) {
   return (
     <>
-      <StatusActions complaint={complaint} onSaved={onSaved} />
+      <StatusActions complaint={complaint} onSaved={onSaved} onStale={onStale} />
       {complaint.status !== 'CLOSED' && (
         // key: a fresh form with the saved values after every change.
-        <DetailsForm key={complaint.updated_at} complaint={complaint} onSaved={onSaved} />
+        <DetailsForm
+          key={complaint.version}
+          complaint={complaint}
+          onSaved={onSaved}
+          onStale={onStale}
+        />
       )}
     </>
   )
 }
 
-function StatusActions({ complaint, onSaved }: Props) {
+function StatusActions({ complaint, onSaved, onStale }: Props) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -53,12 +64,14 @@ function StatusActions({ complaint, onSaved }: Props) {
     setProblem('')
     try {
       const saved = await api<Complaint>(`/complaints/${complaint.id}/status`, 'POST', {
+        version: complaint.version,
         status,
         note: note.trim() || undefined,
       })
       setNote('')
       onSaved(saved, `Status changed to "${STATUS_LABELS[status]}".`)
     } catch (error) {
+      if (isStale(error)) return onStale()
       setProblem(messageOf(error))
     } finally {
       setBusy(false)
@@ -96,7 +109,7 @@ function StatusActions({ complaint, onSaved }: Props) {
   )
 }
 
-function DetailsForm({ complaint, onSaved }: Props) {
+function DetailsForm({ complaint, onSaved, onStale }: Props) {
   const [types, setTypes] = useState<IssueType[]>([])
   const [people, setPeople] = useState<PersonRef[]>([])
   const [typeId, setTypeId] = useState(String(complaint.issue_type.id))
@@ -114,7 +127,7 @@ function DetailsForm({ complaint, onSaved }: Props) {
   }, [complaint.id])
 
   // Only what was changed is sent, so nothing is overwritten by accident.
-  const changes: Record<string, unknown> = {}
+  const changes: Record<string, unknown> = { version: complaint.version }
   if (typeId !== String(complaint.issue_type.id)) changes.issue_type_id = Number(typeId)
   if (team !== complaint.team) changes.team = team
   if (priority !== complaint.priority) changes.priority = priority
@@ -122,7 +135,7 @@ function DetailsForm({ complaint, onSaved }: Props) {
     changes.action_by_id = Number(actionBy)
   }
   if (remark.trim() !== (complaint.remark ?? '')) changes.remark = remark.trim()
-  const changed = Object.keys(changes).length > 0
+  const changed = Object.keys(changes).length > 1 // more than just the version
   const teamChanging = changes.team !== undefined
   const pickedType = types.find((t) => String(t.id) === typeId)
 
@@ -140,6 +153,7 @@ function DetailsForm({ complaint, onSaved }: Props) {
           : `Changes saved. The complaint now belongs to the ${TEAM_LABELS[saved.team].toLowerCase()} and has left your queue.`,
       )
     } catch (error) {
+      if (isStale(error)) return onStale()
       setProblem(messageOf(error))
       if (error instanceof ApiError) setFields(error.fields)
     } finally {

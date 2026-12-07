@@ -1,11 +1,11 @@
 """Support staff working on a complaint (Day 4):
 
-PATCH /api/complaints/{id}              team, issue type, priority, action by, remark
-POST  /api/complaints/{id}/status       move to the next status
-GET   /api/complaints/{id}/assignees    who can be set as "Action by"
-GET   /api/complaints/{id}/comments     messages (internal notes for staff only)
-POST  /api/complaints/{id}/comments
-GET   /api/complaints/{id}/history      every change
+PATCH /api/v1/complaints/{id}              team, issue type, priority, action by, remark
+POST  /api/v1/complaints/{id}/status       move to the next status
+GET   /api/v1/complaints/{id}/assignees    who can be set as "Action by"
+GET   /api/v1/complaints/{id}/comments     messages (internal notes for staff only)
+POST  /api/v1/complaints/{id}/comments
+GET   /api/v1/complaints/{id}/history      every change
 """
 
 from fastapi import APIRouter, Depends, Request
@@ -16,7 +16,7 @@ from app import audit
 from app.auth.deps import current_user
 from app.complaints.access import can_manage, handler_roles
 from app.complaints.router import WITH_DETAILS, load_visible
-from app.complaints.workflow import TRANSITIONS, complaint_out, log, set_status
+from app.complaints.workflow import complaint_out, log, set_status, staff_moves
 from app.db import get_db
 from app.errors import ApiError
 from app.models import Comment, Complaint, HistoryEntry, IssueType, Status, Team, User
@@ -30,13 +30,15 @@ from app.schemas import (
     UserRef,
 )
 
-router = APIRouter(prefix="/api/complaints", tags=["complaint handling"])
+router = APIRouter(prefix="/api/v1/complaints", tags=["complaint handling"])
 
 STATUS_WORDS = {
     Status.NEW: "New",
     Status.ASSIGNED: "Assigned",
     Status.IN_PROGRESS: "In progress",
     Status.WAITING_FOR_EMPLOYEE: "Waiting for employee",
+    Status.WAITING_FOR_APPROVAL: "Waiting for approval",
+    Status.ESCALATED: "Escalated",
     Status.RESOLVED: "Resolved",
     Status.CLOSED: "Closed",
     Status.REOPENED: "Reopened",
@@ -47,11 +49,19 @@ def field_error(field: str, message: str) -> ApiError:
     return ApiError(422, "invalid_input", message, [{"field": field, "message": message}])
 
 
-def load_managed(db: Session, user: User, complaint_id: int) -> Complaint:
-    """Locked for the rest of the request, so two people cannot change it at once."""
+def load_managed(db: Session, user: User, complaint_id: int, version: int) -> Complaint:
+    """Locked for the rest of the request, so two people cannot change it at once.
+    `version` is what the person's screen showed: if the complaint has changed since,
+    nothing is saved (409), so nobody silently overwrites someone else's work."""
     complaint = load_visible(db, user, complaint_id, lock=True)
     if not can_manage(user, complaint):
         raise ApiError(403, "forbidden", "Only the support team can change this complaint.")
+    if complaint.version != version:
+        raise ApiError(
+            409,
+            "stale_version",
+            "Someone else changed this complaint. Reload it and try again.",
+        )
     return complaint
 
 
@@ -78,10 +88,11 @@ def update_complaint(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    complaint = load_managed(db, user, complaint_id)
+    complaint = load_managed(db, user, complaint_id, body.version)
     if complaint.status == Status.CLOSED:
         raise ApiError(409, "complaint_closed", "This complaint is closed. Reopen it first.")
     changes = body.model_dump(exclude_unset=True)
+    changes.pop("version")
     changed: list[str] = []
 
     if "issue_type_id" in changes:
@@ -149,9 +160,9 @@ def change_status(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    complaint = load_managed(db, user, complaint_id)
+    complaint = load_managed(db, user, complaint_id, body.version)
     old = complaint.status
-    if body.status not in TRANSITIONS[old]:
+    if body.status not in staff_moves(old):
         raise ApiError(
             409,
             "invalid_status_move",

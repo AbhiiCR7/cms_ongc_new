@@ -1,5 +1,9 @@
 # 10-day plan
 
+From Day 5 on, the controlling brief is `MASTER_PROMPT.md` (kept outside Git); its new
+features are added and the rest of this plan is kept. One developer plus the agent
+from Day 5 until the owner says the second developer has joined.
+
 Detailed explanations are in `SmartDesk_AI_10_Day_Plan.docx`.
 
 | Day | Developer A (backend, AI) | Developer B (frontend) | Done when |
@@ -8,18 +12,18 @@ Detailed explanations are in `SmartDesk_AI_10_Day_Plan.docx`.
 | 2 | Users, login, password hashing, role checks, audit log, seed users | Login screen, layout, route guards, user management | Five roles sign in; wrong role gets 403 |
 | 3 | Tickets, uploads, protected download, keyword classification | Employee home, issue form, My tickets, ticket detail | Files upload safely; no access to others' tickets |
 | 4 | Queue filters, assignment, status rules, comments, history | Admin queue, ticket controls, timeline | Forbidden status moves refused |
-| 5 | Saved + WebSocket notifications, **Word report (date range)** | Bell, live pop-ups, **report screen**, remove mock data | **Checkpoint 1**: full ticket flow |
-| 6 | Solutions, versions, files, approval rules | Knowledge base, editor, approver screens | Self-approval refused |
-| 7 | AI wrapper, text extraction, OCR, embeddings, search | Search, related solutions, "Did this solve it?" | 24 of 30 test questions in top 3; unrelated ones return nothing |
-| 8 | **Chat assistant**, draft generation, draft approval, injection tests, suggestions API | **Chat screen**, AI side panel | **Checkpoint 2**: learning loop passes twice |
-| 9 | Dashboard data, security review, load test, backup, Dockerfiles | Dashboard, UI states, accessibility, full Playwright, guides | No open critical or major bugs |
-| 10 | Offline images and models, install, backups, guide | Production build, LAN test, demo | Works with internet disconnected |
+| 5 | Foundation changes from the new brief: Argon2id, `/api/v1`, request ids, new statuses, versions, permissions table, teams, last super admin | Status words, version checks, stale-edit message | Stale edits refused; 185 backend and 46 browser tests pass |
+| 6 | Notifications (saved + outbox worker + WebSocket), **Word and Excel reports**, employee confirms fixed or reopens with reason | Bell, live refresh, report screen | **Checkpoint 1**: full ticket flow, report per category |
+| 7 | Solutions and knowledge: versions, independent approval, retire/restore, document files; Contact Us, About, Docs | Knowledge base, editor, approver screens, contact/about/docs | Self-approval refused; retired never searchable |
+| 8 | **AI**: one adapter file, bge-m3, keyword + meaning search, OCR, drafts with sources, human review, chat (text) | Chat screen, AI side panel, source cards | **Checkpoint 2**: known, unknown, retired, injection tests |
+| 9 | Hardening: security review, Edge/Firefox, accessibility, load, backup and restore, AI evaluation | Full Playwright run, UI states | No open critical or high bugs |
+| 10 | Offline install, release branch, UAT, handover | Production build, LAN test, demo | Works with internet disconnected |
 
 ## Added on Day 2 (from the existing system)
 Complaint columns, issue types, Word report with start and end date, chat assistant.
 
 ## Cut order if late
-Suggestions while typing, dashboard, image OCR, user management screen.
+Voice (speech in and out), suggestions while typing, dashboard, image OCR, Hindi tuning.
 Never cut: permissions, approval rules, upload checks, audit log, tests, backup.
 
 ## After the pilot

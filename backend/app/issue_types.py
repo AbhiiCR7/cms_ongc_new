@@ -1,4 +1,4 @@
-"""GET /api/issue-types: the list for the "Issue type" drop-down."""
+"""GET /api/v1/issue-types: the list for the "Issue type" drop-down."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -9,7 +9,7 @@ from app.db import get_db
 from app.models import IssueType, User
 from app.schemas import IssueTypeOut
 
-router = APIRouter(prefix="/api/issue-types", tags=["issue types"])
+router = APIRouter(prefix="/api/v1/issue-types", tags=["issue types"])
 
 
 @router.get("", response_model=list[IssueTypeOut])

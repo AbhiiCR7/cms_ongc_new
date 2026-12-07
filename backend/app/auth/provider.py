@@ -9,7 +9,7 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.passwords import hash_password, verify_password
+from app.auth.passwords import hash_password, needs_upgrade, verify_password
 from app.models import User
 
 
@@ -25,4 +25,10 @@ class LocalAuthProvider:
     def authenticate(self, db: Session, username: str, password: str) -> User | None:
         user = db.scalar(select(User).where(User.username == username))
         matches = verify_password(password, user.password_hash if user else self._dummy_hash)
-        return user if user and matches and user.active else None
+        if not (user and matches and user.active):
+            return None
+        if needs_upgrade(user.password_hash):
+            # Old scrypt hash: replace it now that we hold the real password.
+            user.password_hash = hash_password(password)
+            db.flush()
+        return user

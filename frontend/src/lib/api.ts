@@ -25,6 +25,8 @@ export type Status =
   | 'ASSIGNED'
   | 'IN_PROGRESS'
   | 'WAITING_FOR_EMPLOYEE'
+  | 'WAITING_FOR_APPROVAL'
+  | 'ESCALATED'
   | 'RESOLVED'
   | 'CLOSED'
   | 'REOPENED'
@@ -65,6 +67,7 @@ export interface Complaint {
   files: FileInfo[]
   can_manage: boolean // may the person asking change it?
   next_statuses: Status[] // status buttons to show them
+  version: number // send it back when changing the complaint
 }
 
 export interface Comment {
@@ -88,11 +91,21 @@ export interface HistoryEntry {
 export class ApiError extends Error {
   status: number
   fields: Record<string, string>
+  code: string // for example 'stale_version'; empty when unknown
+  requestId: string // quote it when asking for help
 
-  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+  constructor(
+    status: number,
+    message: string,
+    fields: Record<string, string> = {},
+    code = '',
+    requestId = '',
+  ) {
     super(message)
     this.status = status
     this.fields = fields
+    this.code = code
+    this.requestId = requestId
   }
 }
 
@@ -101,7 +114,12 @@ const HEADER = { 'X-Requested-With': 'smartdesk' }
 const NETWORK_PROBLEM = 'Cannot reach the server. Check your network and try again.'
 
 interface ErrorBody {
-  error?: { message?: string; details?: { field: string; message: string }[] }
+  error?: {
+    code?: string
+    message?: string
+    request_id?: string
+    details?: { field: string; message: string }[]
+  }
 }
 
 function errorFrom(status: number, data: ErrorBody | null, path: string): ApiError {
@@ -115,13 +133,15 @@ function errorFrom(status: number, data: ErrorBody | null, path: string): ApiErr
     status,
     data?.error?.message ?? 'The server is not responding correctly. Try again shortly.',
     fields,
+    data?.error?.code ?? '',
+    data?.error?.request_id ?? '',
   )
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`/api/v1${path}`, {
       method,
       headers: {
         ...HEADER,
@@ -147,7 +167,7 @@ export function uploadFile(
 ): Promise<FileInfo> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
-    request.open('POST', `/api${path}`)
+    request.open('POST', `/api/v1${path}`)
     request.setRequestHeader('X-Requested-With', HEADER['X-Requested-With'])
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total)
@@ -170,7 +190,7 @@ export function uploadFile(
 }
 
 export function fileUrl(id: number) {
-  return `/api/files/${id}`
+  return `/api/v1/files/${id}`
 }
 
 export function messageOf(error: unknown) {

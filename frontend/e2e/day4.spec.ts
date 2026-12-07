@@ -102,9 +102,9 @@ test('date filters: wrong order is explained, today finds today’s complaints',
 })
 
 test('full flow: take it, ask the employee, resolve with a remark, close', async ({ page }) => {
-  const description = unique('Geotoma crashes on export')
+  const description = unique('Geotomo crashes on export')
   await signIn(page, 'spicuser')
-  const id = await raise(page, 'Geotoma', description)
+  const id = await raise(page, 'Geotomo', description)
   // The employee sees no staff controls on their own complaint.
   await expect(page.getByRole('heading', { name: 'Next step' })).toHaveCount(0)
   await expect(page.getByLabel('Internal note (only support staff can see it)')).toHaveCount(0)
@@ -213,28 +213,28 @@ test('the backend refuses what the screen does not offer', async ({ page }) => {
   const id = await raise(page, 'CSSW', unique('CSSW report empty'))
   const api = page.request
   // An employee cannot change status or details, even on their own complaint.
-  let response = await api.post(`/api/complaints/${id}/status`, {
+  let response = await api.post(`/api/v1/complaints/${id}/status`, {
     headers: HEADER,
-    data: { status: 'CLOSED' },
+    data: { status: 'CLOSED', version: 1 },
   })
   expect(response.status()).toBe(403)
-  response = await api.patch(`/api/complaints/${id}`, { headers: HEADER, data: { priority: 'high' } })
+  response = await api.patch(`/api/v1/complaints/${id}`, { headers: HEADER, data: { priority: 'high', version: 1 } })
   expect(response.status()).toBe(403)
-  response = await api.post(`/api/complaints/${id}/comments`, {
+  response = await api.post(`/api/v1/complaints/${id}/comments`, {
     headers: HEADER,
     data: { text: 'sneaky', internal: true },
   })
   expect(response.status()).toBe(403)
   // Without the app header the request is refused before anything else.
-  response = await api.post(`/api/complaints/${id}/comments`, { data: { text: 'hi' } })
+  response = await api.post(`/api/v1/complaints/${id}/comments`, { data: { text: 'hi' } })
   expect(response.status()).toBe(403)
   await signOut(page)
 
   // A status jump that skips the rules is refused.
   await signIn(page, 'swadmin')
-  response = await page.request.post(`/api/complaints/${id}/status`, {
+  response = await page.request.post(`/api/v1/complaints/${id}/status`, {
     headers: HEADER,
-    data: { status: 'CLOSED' },
+    data: { status: 'CLOSED', version: 1 },
   })
   expect(response.status()).toBe(409)
   expect((await response.json()).error.code).toBe('invalid_status_move')
@@ -242,9 +242,9 @@ test('the backend refuses what the screen does not offer', async ({ page }) => {
 
   // The hardware admin cannot even see a software complaint.
   await signIn(page, 'hwadmin')
-  response = await page.request.patch(`/api/complaints/${id}`, {
+  response = await page.request.patch(`/api/v1/complaints/${id}`, {
     headers: HEADER,
-    data: { priority: 'high' },
+    data: { priority: 'high', version: 1 },
   })
   expect(response.status()).toBe(404)
 })

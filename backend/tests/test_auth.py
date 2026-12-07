@@ -11,7 +11,7 @@ from tests.conftest import PASSWORD
 
 
 def login(client, username, password=PASSWORD):
-    return client.post("/api/auth/login", json={"username": username, "password": password})
+    return client.post("/api/v1/auth/login", json={"username": username, "password": password})
 
 
 def test_password_is_hashed_and_salted():
@@ -23,10 +23,45 @@ def test_password_is_hashed_and_salted():
     assert not verify_password("same-password", "broken-value")
 
 
+def test_new_hashes_are_argon2id():
+    assert hash_password("a-long-password").startswith("$argon2id$")
+
+
+def old_scrypt_hash(password: str) -> str:
+    import base64
+    import hashlib
+
+    salt = b"0123456789abcdef"
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=5, dklen=32)
+    parts = ["scrypt", "16384", "8", "5", *(base64.b64encode(x).decode() for x in (salt, digest))]
+    return "$".join(parts)
+
+
+def test_old_scrypt_hash_still_works_and_is_upgraded_at_login(new_client, make_user, db):
+    from sqlalchemy import select
+
+    from app.models import User
+    from tests.conftest import PASSWORD
+
+    user = make_user("legacy")
+    user.password_hash = old_scrypt_hash(PASSWORD)
+    db.commit()
+    assert verify_password(PASSWORD, user.password_hash)
+    assert not verify_password("wrong-password-1", user.password_hash)
+
+    client = new_client()
+    response = client.post("/api/v1/auth/login", json={"username": "legacy", "password": PASSWORD})
+    assert response.status_code == 200
+    db.expire_all()
+    stored = db.scalar(select(User.password_hash).where(User.username == "legacy"))
+    assert stored.startswith("$argon2id$")
+    assert verify_password(PASSWORD, stored)
+
+
 @pytest.mark.parametrize("role", list(Role))
 def test_every_role_can_sign_in(signed_in, role):
     client = signed_in("person", role)
-    assert client.get("/api/auth/me").json()["role"] == role
+    assert client.get("/api/v1/auth/me").json()["role"] == role
 
 
 def test_login_sets_protected_cookie_and_hides_hash(new_client, make_user):
@@ -52,10 +87,9 @@ def test_bad_logins_look_identical(new_client, make_user, username, password):
     make_user("gone", active=False)
     response = login(new_client(), username, password)
     assert response.status_code == 401
-    assert response.json()["error"] == {
-        "code": "invalid_login",
-        "message": "Wrong username or password.",
-    }
+    error = response.json()["error"]
+    error.pop("request_id")  # different for every request
+    assert error == {"code": "invalid_login", "message": "Wrong username or password."}
 
 
 def test_too_many_failures_block_even_the_right_password(new_client, make_user):
@@ -81,10 +115,10 @@ def test_success_resets_the_failure_count(new_client, make_user):
 def test_logout_ends_the_session_on_the_server(signed_in, new_client):
     client = signed_in("asha")
     token = client.cookies["smartdesk_session"]
-    assert client.post("/api/auth/logout").status_code == 204
+    assert client.post("/api/v1/auth/logout").status_code == 204
     thief = new_client()
     thief.cookies.set("smartdesk_session", token)
-    assert thief.get("/api/auth/me").status_code == 401
+    assert thief.get("/api/v1/auth/me").status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -98,26 +132,26 @@ def test_old_sessions_stop_working(signed_in, db, change):
     client = signed_in("asha")
     db.execute(update(UserSession).values(**change))
     db.commit()
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_deactivation_stops_an_open_session(signed_in, db):
     client = signed_in("asha")
     db.execute(update(User).values(active=False))
     db.commit()
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_changes_need_the_app_header(app, make_user):
     make_user("asha")
     response = TestClient(app).post(
-        "/api/auth/login", json={"username": "asha", "password": PASSWORD}
+        "/api/v1/auth/login", json={"username": "asha", "password": PASSWORD}
     )
     assert response.status_code == 403
 
 
 def test_invalid_input_never_echoes_the_password(new_client):
-    response = new_client().post("/api/auth/login", json={"password": "my-secret-text"})
+    response = new_client().post("/api/v1/auth/login", json={"password": "my-secret-text"})
     assert response.status_code == 422
     assert "my-secret-text" not in response.text
 

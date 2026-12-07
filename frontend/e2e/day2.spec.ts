@@ -62,7 +62,7 @@ test('an employee gets no access to user management', async ({ page }) => {
   await page.goto('/users')
   await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible()
   // The server refuses too, which is what actually protects the data.
-  expect((await page.request.get('/api/users')).status()).toBe(403)
+  expect((await page.request.get('/api/v1/users')).status()).toBe(403)
 })
 
 test('sign-in survives a reload and ends after sign out', async ({ page }) => {
@@ -141,7 +141,7 @@ test('super admin cannot change their own role or deactivate themselves', async 
 
 test('a server problem shows an error with a retry button', async ({ page }) => {
   let broken = true
-  await page.route('**/api/users?*', (route) =>
+  await page.route('**/api/v1/users?*', (route) =>
     broken ? route.fulfill({ status: 500, body: 'oops' }) : route.continue(),
   )
   await signIn(page, 'superadmin')
@@ -192,7 +192,7 @@ test('the user list is split into pages', async ({ page }) => {
   await signIn(page, 'superadmin')
   await expect(page).toHaveURL(/\/users$/)
   for (let n = 0; n < 8; n++) {
-    const response = await page.request.post('/api/users', {
+    const response = await page.request.post('/api/v1/users', {
       headers: { 'X-Requested-With': 'smartdesk' },
       data: { username: `zz.page${n}`, full_name: 'Page Test', password: PASSWORD, role: 'employee' },
     })
@@ -211,7 +211,7 @@ test('the loading screen already uses dark mode after a reload', async ({ page }
   await page.goto('/login')
   await page.getByRole('button', { name: 'Switch to dark mode' }).click()
   // Hold back the "who am I" answer so the loading screen stays visible.
-  await page.route('**/api/auth/me', async (route) => {
+  await page.route('**/api/v1/auth/me', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1000))
     await route.continue()
   })

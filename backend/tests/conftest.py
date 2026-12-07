@@ -50,7 +50,7 @@ def app(test_settings):
     application = create_app(test_settings)
     with application.state.engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
+            text("TRUNCATE team_members, complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
             "RESTART IDENTITY CASCADE")
         )
     yield application
@@ -95,7 +95,7 @@ def signed_in(new_client, make_user):
     def sign_in(username: str, role: Role = Role.EMPLOYEE) -> TestClient:
         make_user(username, role)
         client = new_client()
-        response = client.post("/api/auth/login", json={"username": username, "password": PASSWORD})
+        response = client.post("/api/v1/auth/login", json={"username": username, "password": PASSWORD})
         assert response.status_code == 200, response.text
         return client
 

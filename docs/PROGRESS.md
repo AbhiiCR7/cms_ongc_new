@@ -4,6 +4,22 @@
 Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
 Docker could not start containers on the first day; it worked after the next restart.
 
+## Day 5: done (foundation changes from the new brief), 7 Dec 2026
+Controlling brief from now: `MASTER_PROMPT.md` (outside Git). New features added, the rest kept.
+Repository moved to `https://github.com/AbhiiCR7/cms_ongc_new.git`; old remote removed
+locally (nothing deleted on the old GitHub repo). Branch `feat/day-05-notifications-reports`;
+nothing pushed to `main`. Solo mode until the second developer is confirmed.
+
+Built: Argon2id (old hashes upgraded at sign-in), `/api/v1`, request ids, statuses
+`WAITING_FOR_APPROVAL` and `ESCALATED` (approval moves system-only), optimistic complaint
+versions (409 `stale_version`), permissions table, teams and members, last super admin
+guard, "Geotomo". Migration 0005. New package `argon2-cffi` (approved).
+Tests: 185 backend, 46 browser, lint clean. Details: `docs/daily/DAY-05.md`,
+`docs/reports/`, `docs/Day5_Report.docx`.
+
+Not done: team membership not yet used for access; step-up authentication; notifications
+and reports (moved to Day 6). Not tested: Edge/Firefox, HTTPS, offline install, load.
+
 ## Day 4: done (backend and frontend), 6 Dec 2026
 Backend (`dev-backend`, merged into `dev-frontend`):
 - Migration 0004: `complaint_comments`, `complaint_history`, index on `action_by_id`
@@ -105,5 +121,6 @@ Report and chat assistant were added to the 10 days. If late, drop suggestions w
 typing and the dashboard first.
 
 ## First task next session
-Day 5: notifications (bell, WebSocket live refresh) and the Word report of complaints
-and action taken between a start and end date.
+Day 6 (new branch from `feat/day-05-notifications-reports`): notifications (table,
+outbox, worker, WebSocket, bell), Word and Excel reports with start and end date,
+employee confirms fixed or reopens with a reason. Needs answer: report scope (DECISIONS #3).

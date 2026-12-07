@@ -1,4 +1,4 @@
-"""POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me"""
+"""POST /api/v1/auth/login, POST /api/v1/auth/logout, GET /api/v1/auth/me"""
 
 from datetime import timedelta
 
@@ -15,7 +15,7 @@ from app.errors import ApiError
 from app.models import AuditLog, User
 from app.schemas import LoginIn, UserOut
 
-router = APIRouter(prefix="/api/auth", tags=["auth"])
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 def too_many_failures(db: Session, username: str, config: Settings) -> bool:

@@ -39,6 +39,8 @@ class Status(StrEnum):
     ASSIGNED = "ASSIGNED"
     IN_PROGRESS = "IN_PROGRESS"
     WAITING_FOR_EMPLOYEE = "WAITING_FOR_EMPLOYEE"
+    WAITING_FOR_APPROVAL = "WAITING_FOR_APPROVAL"  # a drafted resolution awaits an approver
+    ESCALATED = "ESCALATED"  # handed up because the team cannot or may not decide
     RESOLVED = "RESOLVED"
     CLOSED = "CLOSED"
     REOPENED = "REOPENED"
@@ -148,6 +150,11 @@ class Complaint(Base):
     action_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), index=True
     )  # Action_by
+    # Goes up by one on every save. A screen that opened an older version cannot
+    # overwrite newer changes (the API answers 409 stale_version).
+    version: Mapped[int] = mapped_column(server_default="1")
+
+    __mapper_args__ = {"version_id_col": version}
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])
     issue_type: Mapped[IssueType] = relationship()
@@ -208,3 +215,42 @@ class HistoryEntry(Base):
     note: Mapped[str | None] = mapped_column(Text)
 
     actor: Mapped[User | None] = relationship()
+
+
+class Permission(Base):
+    """One thing a person may do, such as "users.manage"."""
+
+    __tablename__ = "permissions"
+
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    description: Mapped[str] = mapped_column(String(200))
+
+
+class RolePermission(Base):
+    """Which roles hold which permissions. Change the rows, not the code."""
+
+    __tablename__ = "role_permissions"
+    __table_args__ = (CheckConstraint(one_of("role", Role), name="role"),)
+
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+    permission_code: Mapped[str] = mapped_column(
+        ForeignKey("permissions.code"), primary_key=True
+    )
+
+
+class SupportTeam(Base):
+    __tablename__ = "teams"
+    __table_args__ = (CheckConstraint("key IN ('hardware', 'software')", name="key"),)
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    key: Mapped[str] = mapped_column(String(10), unique=True)  # same words as Team
+    name: Mapped[str] = mapped_column(String(50))
+    active: Mapped[bool] = mapped_column(server_default=true())
+
+
+class TeamMember(Base):
+    __tablename__ = "team_members"
+
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    added_at: Mapped[datetime] = timestamp()

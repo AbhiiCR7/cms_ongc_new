@@ -148,7 +148,7 @@ test('drag and drop adds a file', async ({ page }) => {
 })
 
 test('upload progress is shown while files are sent', async ({ page }) => {
-  await page.route('**/api/complaints/*/files', async (route) => {
+  await page.route('**/api/v1/complaints/*/files', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await route.continue()
   })
@@ -178,7 +178,7 @@ test('"Other" with hardware words goes to the hardware team', async ({ page }) =
 
 test('employees cannot open each other’s complaints or files', async ({ page }) => {
   await signIn(page, 'spicuser')
-  const id = await raise(page, 'Geotoma', unique('Geotoma map not loading'), [file('private.txt', TXT)])
+  const id = await raise(page, 'Geotomo', unique('Geotomo map not loading'), [file('private.txt', TXT)])
   const href = await page.getByRole('link', { name: 'Download private.txt' }).getAttribute('href')
   await signOut(page)
 
@@ -186,7 +186,7 @@ test('employees cannot open each other’s complaints or files', async ({ page }
   await page.goto(`/complaints/${id}`)
   await expect(page.getByRole('heading', { name: 'Complaint not found' })).toBeVisible()
   expect((await page.request.get(href!)).status()).toBe(404)
-  expect((await page.request.get(`/api/complaints/${id}`)).status()).toBe(404)
+  expect((await page.request.get(`/api/v1/complaints/${id}`)).status()).toBe(404)
 })
 
 test('hardware admin can open a hardware complaint, software admin cannot', async ({ page }) => {

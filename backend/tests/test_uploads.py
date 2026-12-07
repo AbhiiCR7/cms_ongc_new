@@ -26,7 +26,7 @@ PPTX = make_zip(["[Content_Types].xml", "ppt/presentation.xml"])
 
 
 def upload(client, complaint_id, name, content):
-    return client.post(f"/api/complaints/{complaint_id}/files", files={"file": (name, content)})
+    return client.post(f"/api/v1/complaints/{complaint_id}/files", files={"file": (name, content)})
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_allowed_files_upload_and_download_unchanged(owner, test_settings, name,
     info = response.json()
     assert info == {"id": 1, "name": name, "content_type": content_type, "size": len(content)}
 
-    download = owner.get(f"/api/files/{info['id']}")
+    download = owner.get(f"/api/v1/files/{info['id']}")
     assert download.status_code == 200
     assert download.content == content
     assert download.headers["content-type"].startswith(content_type)
@@ -62,7 +62,7 @@ def test_allowed_files_upload_and_download_unchanged(owner, test_settings, name,
 
     stored = list(test_settings.upload_path.glob("*"))
     assert len(stored) == 1 and stored[0].name != name
-    complaint = owner.get(f"/api/complaints/{owner.complaint_id}").json()
+    complaint = owner.get(f"/api/v1/complaints/{owner.complaint_id}").json()
     assert [f["name"] for f in complaint["files"]] == [name]
 
 
@@ -139,21 +139,21 @@ def test_other_employees_cannot_upload_or_download(owner, signed_in):
     file_id = upload(owner, owner.complaint_id, "notes.txt", TEXT).json()["id"]
     other = signed_in("ravi")
     assert upload(other, owner.complaint_id, "x.txt", TEXT).status_code == 404
-    assert other.get(f"/api/files/{file_id}").status_code == 404
-    assert other.get("/api/files/999").status_code == 404
+    assert other.get(f"/api/v1/files/{file_id}").status_code == 404
+    assert other.get("/api/v1/files/999").status_code == 404
 
 
 def test_team_admin_can_download_but_other_team_cannot(owner, signed_in):
     file_id = upload(owner, owner.complaint_id, "notes.txt", TEXT).json()["id"]
-    assert signed_in("hw", Role.HARDWARE_ADMIN).get(f"/api/files/{file_id}").status_code == 200
-    assert signed_in("sw", Role.SOFTWARE_ADMIN).get(f"/api/files/{file_id}").status_code == 404
+    assert signed_in("hw", Role.HARDWARE_ADMIN).get(f"/api/v1/files/{file_id}").status_code == 200
+    assert signed_in("sw", Role.SOFTWARE_ADMIN).get(f"/api/v1/files/{file_id}").status_code == 404
 
 
 def test_missing_file_on_disk_gives_clear_404(owner, test_settings):
     file_id = upload(owner, owner.complaint_id, "notes.txt", TEXT).json()["id"]
     for path in test_settings.upload_path.glob("*"):
         path.unlink()
-    response = owner.get(f"/api/files/{file_id}")
+    response = owner.get(f"/api/v1/files/{file_id}")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "file_missing"
 
@@ -163,13 +163,13 @@ def test_uploads_need_the_app_header(owner, app):
 
     plain = TestClient(app, cookies=owner.cookies)
     response = plain.post(
-        f"/api/complaints/{owner.complaint_id}/files", files={"file": ("n.txt", TEXT)}
+        f"/api/v1/complaints/{owner.complaint_id}/files", files={"file": ("n.txt", TEXT)}
     )
     assert response.status_code == 403
 
 
 def test_uploads_and_downloads_are_audited(owner, db):
     file_id = upload(owner, owner.complaint_id, "notes.txt", TEXT).json()["id"]
-    owner.get(f"/api/files/{file_id}")
+    owner.get(f"/api/v1/files/{file_id}")
     actions = db.scalars(select(AuditLog.action)).all()
     assert "file.upload" in actions and "file.download" in actions

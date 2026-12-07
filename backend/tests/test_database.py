@@ -9,14 +9,14 @@ from app.main import create_app
 
 
 def test_database_health_is_ok():
-    response = TestClient(create_app(Settings())).get("/api/health/db")
+    response = TestClient(create_app(Settings())).get("/api/v1/health/db")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
 def test_database_down_gives_503_without_secrets():
     broken = Settings(postgres_port=1, postgres_password="very-secret-value")
-    response = TestClient(create_app(broken)).get("/api/health/db")
+    response = TestClient(create_app(broken)).get("/api/v1/health/db")
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "database_unavailable"
     assert "very-secret-value" not in response.text

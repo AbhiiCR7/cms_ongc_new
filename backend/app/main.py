@@ -1,5 +1,7 @@
 """Entry point of the backend. Start with: uvicorn app.main:app --reload"""
 
+import uuid
+
 from fastapi import FastAPI, Request
 
 from app import issue_types
@@ -11,6 +13,7 @@ from app.config import Settings, settings
 from app.db import database_is_up, make_engine
 from app.errors import error_response, install_error_handlers
 from app.users import router as users_router
+from app.users import teams as teams_router
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -31,12 +34,19 @@ def create_app(config: Settings = settings) -> FastAPI:
 
     @app.middleware("http")
     async def require_app_header(request: Request, call_next):
+        # Always made here, never taken from the client (a client could fake it).
+        request.state.request_id = uuid.uuid4().hex[:16]
+        response = await guard(request, call_next)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    async def guard(request: Request, call_next):
         # Another website cannot add this header, which blocks forged requests.
         if (
             request.method not in SAFE_METHODS
             and request.headers.get("x-requested-with") != "smartdesk"
         ):
-            return error_response(403, "missing_header", "Request not accepted.")
+            return error_response(request, 403, "missing_header", "Request not accepted.")
         # Refuse oversized uploads before the file is read from the network.
         length = request.headers.get("content-length", "")
         if (
@@ -45,23 +55,26 @@ def create_app(config: Settings = settings) -> FastAPI:
             and int(length) > config.max_upload_bytes + 1024 * 1024
         ):
             return error_response(
-                413, "file_too_large", f"The file is larger than {config.max_upload_mb} MB."
+                request, 413, "file_too_large", f"The file is larger than {config.max_upload_mb} MB."
             )
         return await call_next(request)
 
-    @app.get("/api/health")
+    @app.get("/api/v1/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/api/health/db")
-    def health_db():
+    @app.get("/api/v1/health/db")
+    def health_db(request: Request):
         if database_is_up(app.state.engine):
             return {"status": "ok"}
         # Never send the real error to the browser: it can reveal server details.
-        return error_response(503, "database_unavailable", "The database is not reachable.")
+        return error_response(
+            request, 503, "database_unavailable", "The database is not reachable."
+        )
 
     app.include_router(auth_router.router)
     app.include_router(users_router.router)
+    app.include_router(teams_router.router)
     app.include_router(issue_types.router)
     app.include_router(complaints_router.router)
     app.include_router(complaints_router.files_router)

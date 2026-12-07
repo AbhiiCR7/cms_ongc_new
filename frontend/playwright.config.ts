@@ -14,7 +14,7 @@ export default defineConfig({
     {
       command: `${python} -m scripts.e2e_server`,
       cwd: '../backend',
-      url: 'http://127.0.0.1:8001/api/health',
+      url: 'http://127.0.0.1:8001/api/v1/health',
       reuseExistingServer: false,
       timeout: 120_000,
     },

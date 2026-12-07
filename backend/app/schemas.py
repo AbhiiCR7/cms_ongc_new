@@ -124,6 +124,7 @@ class ComplaintOut(BaseModel):
     # status moves are open to them right now.
     can_manage: bool = False
     next_statuses: list[Status] = []
+    version: int = 1  # send it back when changing the complaint
 
 
 class ComplaintPage(BaseModel):
@@ -138,6 +139,7 @@ DbId = Annotated[int, Field(gt=0, lt=2**31)]
 
 
 class ComplaintUpdate(Input):
+    version: DbId  # the version the person was looking at
     issue_type_id: DbId | None = None
     team: Team | None = None
     priority: Priority | None = None
@@ -153,6 +155,7 @@ class ComplaintUpdate(Input):
 
 
 class StatusChange(Input):
+    version: DbId
     status: Status
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
 
@@ -182,3 +185,10 @@ class HistoryOut(BaseModel):
     old_value: str | None
     new_value: str | None
     note: str | None
+
+
+class TeamOut(BaseModel):
+    id: int
+    key: Team
+    name: str
+    members: list[UserRef]

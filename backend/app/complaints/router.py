@@ -1,5 +1,5 @@
-"""Complaints: POST/GET /api/complaints, GET /api/complaints/{id},
-POST /api/complaints/{id}/files and GET /api/files/{id} (download).
+"""Complaints: POST/GET /api/v1/complaints, GET /api/v1/complaints/{id},
+POST /api/v1/complaints/{id}/files and GET /api/v1/files/{id} (download).
 Changing a complaint (support staff) is in manage.py."""
 
 import re
@@ -23,8 +23,8 @@ from app.errors import ApiError
 from app.models import Attachment, Complaint, IssueType, Role, Status, Team, User
 from app.schemas import ComplaintCreate, ComplaintOut, ComplaintPage, FileOut
 
-router = APIRouter(prefix="/api/complaints", tags=["complaints"])
-files_router = APIRouter(prefix="/api/files", tags=["files"])
+router = APIRouter(prefix="/api/v1/complaints", tags=["complaints"])
+files_router = APIRouter(prefix="/api/v1/files", tags=["files"])
 
 WITH_DETAILS = (
     selectinload(Complaint.user),

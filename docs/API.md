@@ -1,38 +1,44 @@
-# API contract (draft v0.4, both developers must agree)
+# API contract (draft v0.5, both developers must agree)
 
 ## Common rules
-- Base path `/api`. JSON, except file uploads (`multipart/form-data`).
+- Base path `/api/v1` (since Day 5; `/api/...` without `v1` no longer exists). JSON, except file uploads (`multipart/form-data`).
 - Login sets an HTTP-only, SameSite=Strict session cookie.
 - Every request that changes data sends the header `X-Requested-With: smartdesk`.
 - Times are ISO 8601 UTC. IDs are integers.
-- Errors: `{"error": {"code": "forbidden", "message": "You cannot do this."}}`
+- Errors: `{"error": {"code": "forbidden", "message": "You cannot do this.", "request_id": "3f2a9c0d1e4b5a6c"}}`.
+  `request_id` is also in the `X-Request-ID` header of every response and in the server log.
+  The server makes it; a value sent by the client is ignored.
 - Validation errors (422) also carry `error.details`: `[{"field": "...", "message": "..."}]`.
 - Status codes: 400 bad input, 401 not signed in, 403 not allowed, 404 not found
   (also used when a user may not know the item exists), 409 rule conflict,
-  413 file too large, 422 validation, 429 too many attempts, 503 AI unavailable.
+  413 file too large, 422 validation, 429 too many attempts, 500 server error, 503 unavailable.
 - Lists: `?page=1&page_size=20` returns `{"items": [], "total": 0, "page": 1, "page_size": 20}`
 
 ## Fixed values
 - role: `employee`, `hardware_admin`, `software_admin`, `approver`, `super_admin`
 - category: `hardware`, `software`, `uncertain`
 - priority: `low`, `medium`, `high`
-- complaint status: `NEW`, `ASSIGNED`, `IN_PROGRESS`, `WAITING_FOR_EMPLOYEE`, `RESOLVED`, `CLOSED`, `REOPENED`
+- complaint status: `NEW`, `ASSIGNED`, `IN_PROGRESS`, `WAITING_FOR_EMPLOYEE`,
+  `WAITING_FOR_APPROVAL`, `ESCALATED`, `RESOLVED`, `CLOSED`, `REOPENED`
 - solution version state: `draft`, `pending`, `approved`, `rejected`, `retired`
 - draft state: `generating`, `pending`, `approved`, `rejected`, `failed`
 
 ## Allowed status moves
 | From | To |
 |---|---|
-| NEW | ASSIGNED |
-| ASSIGNED | IN_PROGRESS |
-| IN_PROGRESS | WAITING_FOR_EMPLOYEE, RESOLVED |
-| WAITING_FOR_EMPLOYEE | IN_PROGRESS |
+| NEW | ASSIGNED, ESCALATED |
+| ASSIGNED | IN_PROGRESS, ESCALATED |
+| IN_PROGRESS | RESOLVED, WAITING_FOR_EMPLOYEE, WAITING_FOR_APPROVAL*, ESCALATED |
+| WAITING_FOR_EMPLOYEE | IN_PROGRESS, ESCALATED |
+| WAITING_FOR_APPROVAL | RESOLVED*, IN_PROGRESS*, ESCALATED |
+| ESCALATED | ASSIGNED, IN_PROGRESS |
 | RESOLVED | CLOSED, REOPENED |
 | CLOSED | REOPENED |
-| REOPENED | ASSIGNED |
+| REOPENED | ASSIGNED, IN_PROGRESS, ESCALATED |
 
-Approving an AI draft moves the complaint to RESOLVED (allowed from NEW, ASSIGNED,
-IN_PROGRESS or REOPENED, through this action only).
+\* Only through the approval steps (submit a drafted resolution, approve, reject),
+never through `POST /complaints/{id}/status` (409 `invalid_status_move`).
+`next_statuses` never offers them.
 
 ## Objects
 ```json
@@ -45,7 +51,7 @@ Complaint {"id": 10, "user": {"id": 5, "full_name": "Test SPIC User"},
            "reported_on": "2026-12-05T09:00:00Z", "updated_at": "2026-12-05T09:00:00Z",
            "resolved_on": null, "remark": null, "action_by": null,
            "files": [{"id": 3, "name": "screen.png", "content_type": "image/png", "size": 20480}],
-           "can_manage": false, "next_statuses": []}
+           "can_manage": false, "next_statuses": [], "version": 3}
 Comment   {"id": 1, "author": {"id": 2, "full_name": "Hardware Admin"}, "text": "...",
            "internal": false, "created_at": "..."}
 History   {"id": 1, "at": "...", "actor": {"id": 2, "full_name": "..."} or null,
@@ -57,7 +63,7 @@ Column names of the existing system: Issue_ID = `id`, User = `user`, Issue_Type 
 Complaint_Description = `description`, Status = `status`, Reported_on = `reported_on`,
 Remark = `remark` (action taken), Action_by = `action_by`.
 
-Issue types: Omega, Paradigm, Geotoma, HRS, CSSW (software team), Hardware (hardware
+Issue types: Omega, Paradigm, Geotomo, HRS, CSSW (software team), Hardware (hardware
 team), Other (uncertain). `team` is the same value as "category" elsewhere in this file.
 
 ## Complaints and files (Day 3)
@@ -74,7 +80,7 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 - Upload errors: 400 `file_rejected`, 413 `file_too_large`, 409 `too_many_files`
   or `complaint_closed`. Download missing on disk: 404 `file_missing`.
 - Download: always `Content-Disposition: attachment`. Use a normal link
-  (`<a href="/api/files/3">`); the session cookie goes with it.
+  (`<a href="/api/v1/files/3">`); the session cookie goes with it.
 
 ## Working on complaints (Day 4)
 - Only staff of the complaint's team (and `super_admin`) may change it; others get 403
@@ -99,6 +105,25 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 - History: every change, oldest first, with old and new value and who did it.
   Owner and staff can read it.
 
+## Foundation rules (Day 5)
+- **Versions.** Every complaint has `version`, which goes up on every save. `PATCH
+  /complaints/{id}` and `POST /complaints/{id}/status` must send the `version` the
+  screen showed. If the complaint changed since, nothing is saved: 409 `stale_version`.
+  The screen then loads the latest version and asks the person to try again.
+- **Permissions** come from the `role_permissions` table, not from code.
+  Seeded: super_admin `users.manage`, `teams.manage`, `complaints.view_all`,
+  `complaints.handle`, `solutions.draft`, `audit.view`; hardware_admin and
+  software_admin `complaints.handle`, `solutions.draft`; approver `solutions.approve`;
+  employee none. The super admin does **not** approve solutions (separation of duties).
+- **Last super admin.** Deactivating or demoting the last active super admin: 409
+  `last_super_admin` (rows are locked, so two admins cannot remove each other at once).
+- **Teams.** `hardware` and `software` teams with members (super admin manages).
+  Members must be active admins of that team or a super admin. Who may handle a
+  complaint is still decided by role for the pilot; team membership is recorded for
+  reports, notifications and later finer rules.
+- **Passwords** are Argon2id. Older scrypt hashes are upgraded at the next sign-in.
+- Issue type "Geotoma" is renamed "Geotomo".
+
 ## Endpoints
 | Method and path | Who | Body / notes | Day |
 |---|---|---|---|
@@ -107,22 +132,25 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /auth/login | anyone | `{username, password}` → User | 2 |
 | POST /auth/logout | signed in | 204 | 2 |
 | GET /auth/me | signed in | User | 2 |
-| GET, POST /users | super_admin | create: `{username, full_name, department?, password, role}`; password 10+ characters | 2 |
-| PATCH /users/{id} | super_admin | `{full_name?, department?, role?, active?, password?}` | 2 |
+| GET, POST /users | `users.manage` | create: `{username, full_name, department?, password, role}`; password 10+ characters | 2 |
+| PATCH /users/{id} | `users.manage` | `{full_name?, department?, role?, active?, password?}`; 409 `own_account`, `last_super_admin` | 2, 5 |
+| GET /teams | `teams.manage` | list of `{id, key, name, members: [{id, full_name}]}` | 5 |
+| POST /teams/{id}/members | `teams.manage` | `{user_id}` → Team (201); 409 `already_member` | 5 |
+| DELETE /teams/{id}/members/{user_id} | `teams.manage` | 204 | 5 |
 | GET /issue-types | signed in | list of IssueType | 2 |
 | POST /complaints | signed in | `{issue_type_id, description}` → Complaint | 3 |
 | GET /complaints | signed in | own tickets, or the admin's queue; filters `status`, `issue_type_id`, `team`, `q`, `start_date`, `end_date` | 3, 4 |
 | GET /complaints/{id} | owner or admin of category | Complaint | 3 |
 | POST /complaints/{id}/files | owner or admin who can see it | one file, field `file` → File (201) | 3 |
 | GET /files/{id} | permitted users | download | 3 |
-| PATCH /complaints/{id} | team admin | `{issue_type_id?, team?, priority?, action_by_id?, remark?}` → Complaint | 4 |
-| POST /complaints/{id}/status | team admin | `{status, note?}` → Complaint | 4 |
+| PATCH /complaints/{id} | team admin | `{version, issue_type_id?, team?, priority?, action_by_id?, remark?}` → Complaint | 4, 5 |
+| POST /complaints/{id}/status | team admin | `{version, status, note?}` → Complaint | 4, 5 |
 | GET /complaints/{id}/assignees | team admin | list of `{id, full_name}` | 4 |
 | GET, POST /complaints/{id}/comments | owner or admin | `{text, internal?}` → Comment (201); employees never see internal | 4 |
 | GET /complaints/{id}/history | owner or admin | list of History | 4 |
-| GET /notifications | signed in | own only | 5 |
-| POST /notifications/{id}/read | signed in | 204 | 5 |
-| WS /ws | signed in | server pushes events | 5 |
+| GET /notifications | signed in | own only | 6 |
+| POST /notifications/{id}/read | signed in | 204 | 6 |
+| WS /ws | signed in | server pushes events | 6 |
 | GET, POST /solutions | admin, approver | `{title, category, body, complaint_id?}` | 6 |
 | POST /solutions/{id}/versions | admin | new draft version | 6 |
 | POST /versions/{id}/files | author | upload document | 6 |
@@ -136,7 +164,8 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /drafts/{id}/reject | admin of category | `{reason}` | 8 |
 | GET /complaints/{id}/solution | owner | approved reply and files only | 8 |
 | GET /suggestions?q= | signed in | titles of approved solutions (feature flag) | 8 |
-| GET /reports/complaints?start_date=&end_date=&department= | admin, super_admin | Word file of complaints and action taken | 5 |
+| GET /reports/complaints?start_date=&end_date=&department= | admin, super_admin | Word file of complaints and action taken | 6 |
+| GET /reports/complaints.xlsx?start_date=&end_date= | admin, super_admin | Excel: summary sheet + one sheet per category (even empty) | 6 |
 | GET /dashboard | admin, super_admin | counts and averages (feature flag) | 9 |
 
 Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees

@@ -7,11 +7,11 @@ from scripts.seed import FAKE_USERS, seed
 
 
 def test_issue_types_are_ready(signed_in):
-    types = signed_in("asha").get("/api/issue-types").json()
+    types = signed_in("asha").get("/api/v1/issue-types").json()
     assert [(t["name"], t["team"]) for t in types] == [
         ("Omega", "software"),
         ("Paradigm", "software"),
-        ("Geotoma", "software"),
+        ("Geotomo", "software"),
         ("HRS", "software"),
         ("CSSW", "software"),
         ("Hardware", "hardware"),

@@ -1,32 +1,59 @@
-"""Password hashing with scrypt, which is built into Python."""
+"""Password hashing with Argon2id.
+
+Hashes made before Day 5 used scrypt. They still work, and are replaced by an
+Argon2id hash the next time that person signs in (see needs_upgrade).
+"""
 
 import base64
 import hashlib
 import hmac
-import secrets
 
-# Work factors recommended by OWASP for scrypt (16 MB of memory per check).
-N, R, P = 2**14, 8, 5
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 
+# argon2-cffi defaults follow RFC 9106 "low memory" (64 MiB, 3 passes).
+_hasher = PasswordHasher()
 
-def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=32)
+# Work factors of the old scrypt hashes, kept only to check them.
+_LEGACY = "scrypt"
 
 
 def hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)  # different for every user
-    digest = _scrypt(password, salt, N, R, P)
-    return "$".join(
-        ["scrypt", str(N), str(R), str(P), *(base64.b64encode(x).decode() for x in (salt, digest))]
-    )
+    return _hasher.hash(password)  # random salt, parameters stored in the result
 
 
-def verify_password(password: str, stored: str) -> bool:
+def _verify_legacy(password: str, stored: str) -> bool:
     try:
         scheme, n, r, p, salt, digest = stored.split("$")
-        if scheme != "scrypt":
+        if scheme != _LEGACY:
             return False
-        actual = _scrypt(password, base64.b64decode(salt), int(n), int(r), int(p))
+        actual = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=base64.b64decode(salt),
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            dklen=32,
+        )
         return hmac.compare_digest(actual, base64.b64decode(digest))
     except ValueError:
         return False
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if stored.startswith("$argon2id$"):
+        try:
+            return _hasher.verify(stored, password)
+        except (VerificationError, InvalidHashError):
+            return False
+    return _verify_legacy(password, stored)
+
+
+def needs_upgrade(stored: str) -> bool:
+    """True for old scrypt hashes and for Argon2id hashes with outdated settings."""
+    if not stored.startswith("$argon2id$"):
+        return True
+    try:
+        return _hasher.check_needs_rehash(stored)
+    except InvalidHashError:
+        return True
