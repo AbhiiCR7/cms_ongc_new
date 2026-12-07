@@ -25,10 +25,18 @@ Complaint access is decided in `backend/app/complaints/access.py`.
 - Uploads: allowed types only, content must match the extension, size and count limits,
   random stored names, downloads always as attachment with `nosniff`.
 - Append-only audit log (database trigger). Request id on every response.
-- Internal notes never sent to employees.
+- Internal notes never sent to employees, also not in notifications.
+- Notifications: each person reads and marks only their own (someone else's looks like "not found").
+- Live connection (`/api/v1/ws`): needs a valid session; a page from another website is
+  refused (Origin check); closed when the session ends; does not extend the session.
+- Reports: permission `reports.view`, only the caller's teams and SPIC users, every download
+  audited, `no-store`, formulas in complaint text stored as plain text, control characters removed.
+- "Is it fixed?": only the owner, only on RESOLVED, version checked.
 
 ## Known gaps (not yet done)
 - No malware scanning of uploads (needs an approved scanner; production must refuse uploads without one).
 - No step-up authentication for sensitive actions (planned with solutions, Day 7).
+- Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
+- Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).
 - HTTPS and the offline install are not tested yet (Day 10).
 - No load test yet (Day 9).

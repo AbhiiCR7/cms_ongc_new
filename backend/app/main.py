@@ -1,17 +1,23 @@
 """Entry point of the backend. Start with: uvicorn app.main:app --reload"""
 
+import asyncio
 import uuid
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 
 from app import issue_types
 from app.auth import router as auth_router
 from app.auth.provider import LocalAuthProvider
+from app.complaints import feedback as feedback_router
 from app.complaints import manage as manage_router
 from app.complaints import router as complaints_router
 from app.config import Settings, settings
 from app.db import database_is_up, make_engine
 from app.errors import error_response, install_error_handlers
+from app.notifications import live
+from app.notifications import router as notifications_router
+from app.reports import router as reports_router
 from app.users import router as users_router
 from app.users import teams as teams_router
 
@@ -19,6 +25,19 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def create_app(config: Settings = settings) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Pushes new notifications to open browsers while the server runs.
+        task = asyncio.create_task(
+            live.run(app.state.hub, app.state.engine, config.notify_poll_seconds)
+        )
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
     # The built-in /docs page loads scripts from the internet, so it is
     # switched off unless a developer turns it on in .env.
     app = FastAPI(
@@ -26,10 +45,12 @@ def create_app(config: Settings = settings) -> FastAPI:
         docs_url="/docs" if config.enable_api_docs else None,
         redoc_url=None,
         openapi_url="/openapi.json" if config.enable_api_docs else None,
+        lifespan=lifespan,
     )
     app.state.settings = config
     app.state.engine = make_engine(config)
     app.state.auth_provider = LocalAuthProvider()
+    app.state.hub = live.Hub()
     install_error_handlers(app)
 
     @app.middleware("http")
@@ -79,6 +100,9 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(complaints_router.router)
     app.include_router(complaints_router.files_router)
     app.include_router(manage_router.router)
+    app.include_router(feedback_router.router)
+    app.include_router(notifications_router.router)
+    app.include_router(reports_router.router)
     return app
 
 

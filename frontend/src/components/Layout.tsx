@@ -15,6 +15,7 @@ import {
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '@/auth/context'
+import { NotificationBell } from '@/components/NotificationBell'
 import { ErrorMessage } from '@/components/states'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,7 @@ const MENU: Item[] = [
   { label: 'New Issue', icon: SquarePen, to: '/new', roles: ['employee'] },
   { label: 'Search', icon: Search },
   { label: 'Solutions', icon: BookOpen },
-  { label: 'Report', icon: FileText, roles: [...ADMINS, 'super_admin'] },
+  { label: 'Report', icon: FileText, to: '/report', roles: [...ADMINS, 'super_admin'] },
   { label: 'Profile', icon: UserRound, to: '/profile' },
 ]
 
@@ -109,6 +110,7 @@ export function Layout() {
               {ROLE_LABELS[user.role]}
             </span>
           </p>
+          <NotificationBell />
           <ThemeToggle />
           <Button
             variant="outline"

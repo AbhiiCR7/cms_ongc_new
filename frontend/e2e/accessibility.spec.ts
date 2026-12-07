@@ -111,7 +111,7 @@ async function audit(page: Page): Promise<Problem[]> {
 
 const PAGES: [string, string[]][] = [
   ['spicuser', ['/home', '/new', '/profile']],
-  ['swadmin', ['/queue']],
+  ['swadmin', ['/queue', '/report']],
   ['superadmin', ['/users', '/queue']],
   ['approver', ['/approvals']],
 ]
@@ -207,3 +207,52 @@ test('the checks really catch problems (self-test)', async ({ page }) => {
   expect(rules).toContain('image without alt')
   expect(rules).toContain('heading level skipped')
 })
+
+// The pieces that appear only after something happens: the open bell, the
+// "Did this solve your problem?" panel (also with its reason box open).
+for (const theme of ['light', 'dark'] as const) {
+  test(`the open bell and the "Is it fixed?" panel pass the checks (${theme} mode)`, async ({
+    page,
+    browser,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme)
+    await signIn(page, 'spicuser')
+    await page.goto('/new')
+    await page.getByLabel('Issue type').selectOption({ label: 'Omega' })
+    await page.getByLabel('Describe the problem').fill(`Omega accessibility check ${theme}`)
+    await page.getByRole('button', { name: 'Submit complaint' }).click()
+    await expect(page).toHaveURL(/\/complaints\/\d+$/)
+    const id = Number(page.url().split('/').pop())
+
+    const other = await browser.newContext()
+    const staff = await other.newPage()
+    await signIn(staff, 'swadmin')
+    const headers = { 'X-Requested-With': 'smartdesk' }
+    const url = `/api/v1/complaints/${id}`
+    for (const [status, remark] of [['ASSIGNED'], ['IN_PROGRESS'], ['RESOLVED', 'Fixed it']]) {
+      let version = (await (await staff.request.get(url)).json()).version
+      if (remark) {
+        const saved = await staff.request.patch(url, { headers, data: { version, remark } })
+        version = (await saved.json()).version
+      }
+      const moved = await staff.request.post(`${url}/status`, { headers, data: { version, status } })
+      expect(moved.status()).toBe(200)
+    }
+    await other.close()
+
+    const found: Problem[] = []
+    await page.reload()
+    await expect(page.getByText('Did this solve your problem?')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    found.push(...(await audit(page)).map((p) => ({ ...p, where: `feedback: ${p.where}` })))
+    await page.getByRole('button', { name: 'No, it is not fixed' }).click()
+    await expect(page.getByLabel('What is still wrong?')).toBeVisible()
+    found.push(...(await audit(page)).map((p) => ({ ...p, where: `reason box: ${p.where}` })))
+
+    await page.getByRole('button', { name: /^Notifications, \d+ unread$/ }).click()
+    await expect(page.getByText('Mark all read')).toBeVisible()
+    found.push(...(await audit(page)).map((p) => ({ ...p, where: `open bell: ${p.where}` })))
+    expect(found, JSON.stringify(found, null, 1)).toEqual([])
+  })
+}

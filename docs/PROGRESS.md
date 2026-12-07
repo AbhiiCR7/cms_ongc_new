@@ -1,5 +1,34 @@
 # Progress diary
 
+## Day 6: done (notifications, reports, "Is it fixed?"), 7 Dec 2026, Windows only
+Branch `feat/day-06-notifications-reports` (from `fix/linux-release-tests`). Owner: run on
+Windows until told to switch to Linux (decision 13); the Linux work is committed and pushed
+on `fix/linux-release-tests` and unchanged. Windows check first: 186 backend, 50 browser tests.
+
+Built:
+- Notifications: saved per person (read/unread), outbox table, live push over WebSocket
+  `/api/v1/ws`, bell with unread count, toast and screen-reader announcement. Triggers: new
+  complaint (its team), assigned to you, moved to your team, status change (to the owner and
+  the person working on it), message and internal note (to the right people only), resolved,
+  closed, reopened. Nobody is told about their own action.
+- "Did this solve your problem?": Yes closes the complaint; No reopens it with a reason.
+- Reports: Excel (Summary + one sheet per issue type, empty ones too) and Word, SPIC users only,
+  inclusive dates in India time, max 366 days, formula-safe, audited.
+- Migration 0006 (`notifications`, `outbox_events`, permission `reports.view`); up and down tested.
+- New package `openpyxl 3.1.5` (approved). Docs: API v0.6, DECISIONS 13-19, SECURITY.
+
+Tests: **236 backend** (50 new), **59 browser** (9 new), lint and type check clean.
+Real problems found by the tests and fixed: the new success region clashed with the
+page's own `role=status` (broke two Day 2 tests); the "Not fixed" message did not appear
+until reload; the unread badge had contrast 2.03 in dark mode (needs 4.5).
+
+Not done / not tested: Edge and Firefox for Day 6 (Chromium only); a real second
+computer; screen reader; several server machines; report with thousands of rows
+(limit 20,000 is enforced, speed not measured); Word/Excel opened in real Office
+(files were opened and read back with python-docx and openpyxl only).
+Next: Day 7 solutions and knowledge (versions, independent approval, retire/restore).
+
+
 ## Day 1 (Developer A): done
 Repository, branches, uv environment, backend skeleton, database. 6 tests passed.
 Docker could not start containers on the first day; it worked after the next restart.

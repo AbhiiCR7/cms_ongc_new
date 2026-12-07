@@ -1,4 +1,4 @@
-# API contract (draft v0.5, both developers must agree)
+# API contract (draft v0.6, both developers must agree)
 
 ## Common rules
 - Base path `/api/v1` (since Day 5; `/api/...` without `v1` no longer exists). JSON, except file uploads (`multipart/form-data`).
@@ -148,9 +148,10 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | GET /complaints/{id}/assignees | team admin | list of `{id, full_name}` | 4 |
 | GET, POST /complaints/{id}/comments | owner or admin | `{text, internal?}` → Comment (201); employees never see internal | 4 |
 | GET /complaints/{id}/history | owner or admin | list of History | 4 |
-| GET /notifications | signed in | own only | 6 |
-| POST /notifications/{id}/read | signed in | 204 | 6 |
-| WS /ws | signed in | server pushes events | 6 |
+| GET /notifications?unread_only=&limit= | signed in | own only, newest first: `{items: [Notification], unread}` (limit 1-100, default 30) | 6 |
+| POST /notifications/{id}/read | signed in | 204; someone else's or missing: 404 | 6 |
+| POST /notifications/read-all | signed in | 204; marks all of the caller's own | 6 |
+| WS /ws | signed in | server pushes events (see "Live events"); no messages are read from the browser | 6 |
 | GET, POST /solutions | admin, approver | `{title, category, body, complaint_id?}` | 6 |
 | POST /solutions/{id}/versions | admin | new draft version | 6 |
 | POST /versions/{id}/files | author | upload document | 6 |
@@ -158,18 +159,37 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /versions/{id}/approve | approver, not author | 204 | 6 |
 | POST /versions/{id}/reject | approver, not author | `{reason}` | 6 |
 | GET /search?q= | admin | approved solutions with score | 7 |
-| POST /complaints/{id}/feedback | owner | `{solved: true/false}`; false reopens | 7 |
+| POST /complaints/{id}/feedback | owner only | `{version, solved, reason?}` on a RESOLVED complaint → Complaint. `true` closes it; `false` reopens it and needs `reason` (5-1000 characters), which is also added as a message | 6 |
 | GET /complaints/{id}/draft | admin of category | draft, sources, score | 8 |
 | POST /drafts/{id}/approve | admin of category | `{text}` (may be edited) | 8 |
 | POST /drafts/{id}/reject | admin of category | `{reason}` | 8 |
 | GET /complaints/{id}/solution | owner | approved reply and files only | 8 |
 | GET /suggestions?q= | signed in | titles of approved solutions (feature flag) | 8 |
-| GET /reports/complaints?start_date=&end_date=&department= | admin, super_admin | Word file of complaints and action taken | 6 |
-| GET /reports/complaints.xlsx?start_date=&end_date= | admin, super_admin | Excel: summary sheet + one sheet per category (even empty) | 6 |
+| GET /reports/complaints.docx?start_date=&end_date= | permission `reports.view` | Word file: summary, complaints and action taken | 6 |
+| GET /reports/complaints.xlsx?start_date=&end_date= | permission `reports.view` | Excel: `Summary` sheet + one sheet per issue type (even empty) | 6 |
 | GET /dashboard | admin, super_admin | counts and averages (feature flag) | 9 |
 
 Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 `software` and `uncertain`; `super_admin` sees all.
+
+## Day 6 rules
+- **Notification** `{id, type, complaint_id, message, created_at, read_at}`. A person gets
+  only their own. Nobody is told about their own action. Employees never get
+  notifications about internal notes.
+- **Complaint** has `can_confirm`: true only for the person who raised it while it is RESOLVED.
+- **Reports** cover complaints raised by users whose department is `SPIC` (setting
+  `REPORT_DEPARTMENT`; decided by the owner), of the teams the caller handles
+  (super admin: all), reported from `start_date` 00:00 to `end_date` 24:00 in `Asia/Kolkata`
+  (both days included). Longest period 366 days, otherwise 422. Report columns: the eight
+  of the existing table (Issue ID, User, Issue Type, Complaint Description, Status,
+  Reported On, Remarks, Action By) plus Department, Team, Priority, Resolved On.
+  Text starting with `=`, `+`, `-`, `@` is stored as text in Excel (formula injection).
+  Every download is written to the audit log. Files are sent with `Cache-Control: private, no-store`.
+- **Feedback errors:** 403 not the owner, 409 `not_resolved`, 409 `stale_version`, 422 reason missing.
+- **Delivery:** each notification is saved in `notifications` and `outbox_events` in the same
+  transaction as the change. Each server process looks for new events every second and
+  pushes them to its own open connections. A browser that was offline reads
+  `GET /notifications` when it reconnects: the list is the truth, the push is a shortcut.
 
 ## WebSocket event
 ```json
@@ -177,3 +197,10 @@ Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 ```
 Types: `complaint.created`, `complaint.assigned`, `complaint.comment`, `complaint.resolved`,
 `complaint.reopened`, `draft.ready`, `solution.pending`.
+(Day 6 sends `complaint.created`, `complaint.assigned`, `complaint.moved`, `complaint.status`,
+`complaint.comment`, `complaint.resolved`, `complaint.closed`, `complaint.reopened`.)
+
+Connect to `/api/v1/ws` with the normal session cookie. Refused before opening: no valid
+session (close code 4401) or a page from another website (4403). The connection is closed
+(4401) when the person signs out, the session expires or the account is deactivated.
+An open connection does not count as activity, so it never keeps an idle session alive.

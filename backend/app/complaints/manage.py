@@ -16,10 +16,11 @@ from app import audit
 from app.auth.deps import current_user
 from app.complaints.access import can_manage, handler_roles
 from app.complaints.router import WITH_DETAILS, load_visible
-from app.complaints.workflow import complaint_out, log, set_status, staff_moves
+from app.complaints.workflow import STATUS_WORDS, complaint_out, log, set_status, staff_moves
 from app.db import get_db
 from app.errors import ApiError
 from app.models import Comment, Complaint, HistoryEntry, IssueType, Status, Team, User
+from app.notifications.service import handlers, notify, team_staff
 from app.schemas import (
     CommentCreate,
     CommentOut,
@@ -32,17 +33,6 @@ from app.schemas import (
 
 router = APIRouter(prefix="/api/v1/complaints", tags=["complaint handling"])
 
-STATUS_WORDS = {
-    Status.NEW: "New",
-    Status.ASSIGNED: "Assigned",
-    Status.IN_PROGRESS: "In progress",
-    Status.WAITING_FOR_EMPLOYEE: "Waiting for employee",
-    Status.WAITING_FOR_APPROVAL: "Waiting for approval",
-    Status.ESCALATED: "Escalated",
-    Status.RESOLVED: "Resolved",
-    Status.CLOSED: "Closed",
-    Status.REOPENED: "Reopened",
-}
 
 
 def field_error(field: str, message: str) -> ApiError:
@@ -119,6 +109,9 @@ def update_complaint(
             complaint.action_by = None
             if complaint.status == Status.ASSIGNED:
                 set_status(db, complaint, user, Status.NEW, "Moved to another team")
+        notify(db, complaint, "complaint.moved",
+               f"Complaint #{complaint.id} was moved to your team by {user.full_name}.",
+               team_staff(db, complaint.team), user)
 
     if "priority" in changes and changes["priority"] != complaint.priority:
         log(db, complaint, user, "priority", complaint.priority, changes["priority"])
@@ -133,6 +126,9 @@ def update_complaint(
         log(db, complaint, user, "action_by", old_name, person.full_name)
         complaint.action_by = person
         changed.append("action_by")
+        notify(db, complaint, "complaint.assigned",
+               f"Complaint #{complaint.id} was assigned to you by {user.full_name}.",
+               [person], user)
         if complaint.status in (Status.NEW, Status.REOPENED):
             set_status(db, complaint, user, Status.ASSIGNED)
 
@@ -230,6 +226,7 @@ def add_comment(
     )
     db.add(comment)
     db.flush()
+    tell_about_comment(db, complaint, user, body.internal)
     audit.record(
         db, request, "complaint.comment", actor=user, target_type="complaint",
         target_id=complaint.id, detail={"comment_id": comment.id, "internal": body.internal},
@@ -237,6 +234,21 @@ def add_comment(
     db.commit()
     db.refresh(comment)
     return comment
+
+
+def tell_about_comment(db: Session, complaint: Complaint, author: User, internal: bool) -> None:
+    kind = "complaint.comment"
+    staff_message = f"{author.full_name} wrote on complaint #{complaint.id}."
+    if internal:  # never to the employee
+        notify(db, complaint, kind, f"Internal note on complaint #{complaint.id} from "
+               f"{author.full_name}.", [complaint.action_by], author)
+    elif author.id == complaint.user_id:
+        notify(db, complaint, kind, staff_message, handlers(db, complaint), author)
+    else:
+        notify(db, complaint, kind, f"New message from the support team on your complaint "
+               f"#{complaint.id}.", [complaint.user], author)
+        if complaint.action_by and complaint.action_by.id != complaint.user_id:
+            notify(db, complaint, kind, staff_message, [complaint.action_by], author)
 
 
 @router.get("/{complaint_id}/history", response_model=list[HistoryOut])

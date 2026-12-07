@@ -13,7 +13,7 @@ Detailed explanations are in `SmartDesk_AI_10_Day_Plan.docx`.
 | 3 | Tickets, uploads, protected download, keyword classification | Employee home, issue form, My tickets, ticket detail | Files upload safely; no access to others' tickets |
 | 4 | Queue filters, assignment, status rules, comments, history | Admin queue, ticket controls, timeline | Forbidden status moves refused |
 | 5 | Foundation changes from the new brief: Argon2id, `/api/v1`, request ids, new statuses, versions, permissions table, teams, last super admin | Status words, version checks, stale-edit message | Stale edits refused; 185 backend and 46 browser tests pass |
-| 6 | Notifications (saved + outbox worker + WebSocket), **Word and Excel reports**, employee confirms fixed or reopens with reason | Bell, live refresh, report screen | **Checkpoint 1**: full ticket flow, report per category |
+| 6 | **Done 7 Dec 2026.** Notifications (saved + outbox + WebSocket), **Word and Excel reports** (SPIC), employee confirms fixed or reopens with reason | Bell, live refresh, report screen, "Is it fixed?" | **Checkpoint 1**: full ticket flow, report per category |
 | 7 | Solutions and knowledge: versions, independent approval, retire/restore, document files; Contact Us, About, Docs | Knowledge base, editor, approver screens, contact/about/docs | Self-approval refused; retired never searchable |
 | 8 | **AI**: one adapter file, bge-m3, keyword + meaning search, OCR, drafts with sources, human review, chat (text) | Chat screen, AI side panel, source cards | **Checkpoint 2**: known, unknown, retired, injection tests |
 | 9 | Hardening: security review, Edge/Firefox, accessibility, load, backup and restore, AI evaluation | Full Playwright run, UI states | No open critical or high bugs |

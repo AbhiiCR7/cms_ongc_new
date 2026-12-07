@@ -67,6 +67,7 @@ export interface Complaint {
   files: FileInfo[]
   can_manage: boolean // may the person asking change it?
   next_statuses: Status[] // status buttons to show them
+  can_confirm: boolean // the owner may answer "Is it fixed?"
   version: number // send it back when changing the complaint
 }
 
@@ -86,6 +87,20 @@ export interface HistoryEntry {
   old_value: string | null
   new_value: string | null
   note: string | null
+}
+
+export interface Notice {
+  id: number
+  type: string
+  complaint_id: number | null
+  message: string
+  created_at: string
+  read_at: string | null
+}
+
+export interface NoticeList {
+  items: Notice[]
+  unread: number
 }
 
 export class ApiError extends Error {
@@ -195,4 +210,26 @@ export function fileUrl(id: number) {
 
 export function messageOf(error: unknown) {
   return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+}
+
+// Report files are downloaded through the page (not a plain link) so that a
+// problem, for example a wrong date range, can be shown as a message.
+export async function downloadReport(kind: 'xlsx' | 'docx', start: string, end: string) {
+  const path = `/reports/complaints.${kind}?start_date=${start}&end_date=${end}`
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, { headers: HEADER })
+  } catch {
+    throw new ApiError(0, NETWORK_PROBLEM)
+  }
+  if (!response.ok) {
+    throw errorFrom(response.status, await response.json().catch(() => null), path)
+  }
+  const blob = await response.blob()
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1]
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name ?? `smartdesk-report.${kind}`
+  link.click()
+  URL.revokeObjectURL(link.href)
 }

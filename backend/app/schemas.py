@@ -124,6 +124,7 @@ class ComplaintOut(BaseModel):
     # status moves are open to them right now.
     can_manage: bool = False
     next_statuses: list[Status] = []
+    can_confirm: bool = False  # the owner may answer "Is it fixed?"
     version: int = 1  # send it back when changing the complaint
 
 
@@ -192,3 +193,33 @@ class TeamOut(BaseModel):
     key: Team
     name: str
     members: list[UserRef]
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: str
+    complaint_id: int | None
+    message: str
+    created_at: datetime
+    read_at: datetime | None
+
+
+class NotificationList(BaseModel):
+    items: list[NotificationOut]
+    unread: int
+
+
+class Feedback(Input):
+    """The employee's answer to "Is it fixed?". No needs a reason."""
+
+    version: DbId
+    solved: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+    @model_validator(mode="after")
+    def reason_when_not_solved(self):
+        if not self.solved and len(self.reason or "") < 5:
+            raise ValueError("Tell the support team what is still wrong (at least 5 characters).")
+        return self

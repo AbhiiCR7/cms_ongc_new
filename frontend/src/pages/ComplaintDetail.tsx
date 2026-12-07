@@ -4,6 +4,7 @@ import { Download, FileText } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { useAuth } from '@/auth/context'
+import { FeedbackPanel } from '@/components/complaint/FeedbackPanel'
 import { HistoryList } from '@/components/complaint/HistoryList'
 import { ManagePanel } from '@/components/complaint/ManagePanel'
 import { Messages } from '@/components/complaint/Messages'
@@ -146,6 +147,17 @@ export function ComplaintDetail() {
         </dl>
       </Card>
 
+      {complaint.can_confirm && (
+        <FeedbackPanel
+          complaint={complaint}
+          onSaved={saved}
+          onStale={() => {
+            load()
+            setNotice('This complaint has just changed. The latest version is shown.')
+          }}
+        />
+      )}
+
       <Card>
         <h2 className="mb-2 text-lg font-semibold">Description</h2>
         <p className="whitespace-pre-wrap break-words">{complaint.description}</p>
@@ -216,6 +228,7 @@ export function ComplaintDetail() {
         complaintId={complaint.id}
         canManage={complaint.can_manage}
         closed={complaint.status === 'CLOSED'}
+        version={complaint.version}
       />
       <HistoryList complaintId={complaint.id} version={complaint.updated_at} />
     </>

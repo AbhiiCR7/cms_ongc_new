@@ -21,6 +21,7 @@ from app.config import Settings
 from app.db import get_db
 from app.errors import ApiError
 from app.models import Attachment, Complaint, IssueType, Role, Status, Team, User
+from app.notifications.service import notify, team_staff
 from app.schemas import ComplaintCreate, ComplaintOut, ComplaintPage, FileOut
 
 router = APIRouter(prefix="/api/v1/complaints", tags=["complaints"])
@@ -77,6 +78,9 @@ def create_complaint(
     db.add(complaint)
     db.flush()
     log(db, complaint, user, "status", None, Status.NEW, "Complaint raised")
+    notify(db, complaint, "complaint.created",
+           f"New {issue_type.name} complaint #{complaint.id} from {user.full_name}.",
+           team_staff(db, team), user)
     audit.record(
         db, request, "complaint.create", actor=user, target_type="complaint",
         target_id=complaint.id, detail={"issue_type": issue_type.name, "team": team},

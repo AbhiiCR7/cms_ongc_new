@@ -50,7 +50,7 @@ def app(test_settings):
     application = create_app(test_settings)
     with application.state.engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE team_members, complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
+            text("TRUNCATE outbox_events, notifications, team_members, complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
             "RESTART IDENTITY CASCADE")
         )
     yield application
@@ -70,10 +70,13 @@ def password_hash() -> str:
 
 @pytest.fixture
 def make_user(db, password_hash):
-    def make(username: str, role: Role = Role.EMPLOYEE, active: bool = True) -> User:
+    def make(
+        username: str, role: Role = Role.EMPLOYEE, active: bool = True, department: str | None = None
+    ) -> User:
         user = User(
             username=username,
             full_name=username.title(),
+            department=department,
             role=role,
             active=active,
             password_hash=password_hash,
@@ -92,8 +95,10 @@ def new_client(app):
 
 @pytest.fixture
 def signed_in(new_client, make_user):
-    def sign_in(username: str, role: Role = Role.EMPLOYEE) -> TestClient:
-        make_user(username, role)
+    def sign_in(
+        username: str, role: Role = Role.EMPLOYEE, department: str | None = None
+    ) -> TestClient:
+        make_user(username, role, department=department)
         client = new_client()
         response = client.post("/api/v1/auth/login", json={"username": username, "password": PASSWORD})
         assert response.status_code == 200, response.text

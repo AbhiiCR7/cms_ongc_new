@@ -44,6 +44,12 @@ class Settings(BaseSettings):
 
     # Start and end dates in searches and reports are days in this time zone.
     timezone: str = "Asia/Kolkata"
+    # Reports cover complaints raised by users of this department (decided 7 Dec 2026).
+    report_department: str = "SPIC"
+    report_max_days: int = 366
+
+    # How often each server process looks for new live events to push (seconds).
+    notify_poll_seconds: float = 1.0
 
     ollama_url: str = "http://127.0.0.1:11434"
     llm_model: str = "llama3.1:8b"

@@ -10,10 +10,12 @@ from sqlalchemy import (
     ForeignKey,
     false,
     Identity,
+    Index,
     MetaData,
     String,
     Text,
     func,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -254,3 +256,34 @@ class TeamMember(Base):
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
     added_at: Mapped[datetime] = timestamp()
+
+
+class Notification(Base):
+    """A message for one person, kept until they read it (and after)."""
+
+    __tablename__ = "notifications"
+    # The unread count is asked on every page: a small index on unread rows only.
+    __table_args__ = (
+        Index("ix_notifications_unread", "user_id", postgresql_where=text("read_at IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)  # recipient
+    type: Mapped[str] = mapped_column(String(30))  # for example "complaint.resolved"
+    complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"))
+    message: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = timestamp()
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OutboxEvent(Base):
+    """A live event waiting to be pushed over the WebSocket. Written in the same
+    transaction as the change, so an event exists exactly when the change was saved."""
+
+    __tablename__ = "outbox_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))  # only this person gets it
+    type: Mapped[str] = mapped_column(String(30))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = timestamp(index=True)

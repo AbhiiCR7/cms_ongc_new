@@ -32,7 +32,11 @@ def start_session(db: Session, user: User, config: Settings) -> str:
     return token
 
 
-def user_for_token(db: Session, token: str, config: Settings) -> User | None:
+def user_for_token(
+    db: Session, token: str, config: Settings, *, touch: bool = True
+) -> User | None:
+    """touch=False only checks: an open live connection is not activity, so it
+    must not keep an idle session alive."""
     now = datetime.now(UTC)
     session = db.scalar(select(UserSession).where(UserSession.token_hash == _hash(token)))
     if session is None:
@@ -43,7 +47,7 @@ def user_for_token(db: Session, token: str, config: Settings) -> User | None:
     user = session.user
     if not user.active:
         return None
-    if now - session.last_seen_at > timedelta(minutes=1):
+    if touch and now - session.last_seen_at > timedelta(minutes=1):
         session.last_seen_at = now
         db.commit()
     return user

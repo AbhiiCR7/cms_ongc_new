@@ -10,3 +10,4 @@ python-multipart
 python-docx
 argon2-cffi
 tzdata
+openpyxl

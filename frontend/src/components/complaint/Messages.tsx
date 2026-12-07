@@ -14,9 +14,10 @@ interface Props {
   complaintId: number
   canManage: boolean
   closed: boolean
+  version: number // changes whenever the complaint changes: reload the messages
 }
 
-export function Messages({ complaintId, canManage, closed }: Props) {
+export function Messages({ complaintId, canManage, closed, version }: Props) {
   const [comments, setComments] = useState<Comment[]>()
   const [problem, setProblem] = useState('')
   const [reload, setReload] = useState(0)
@@ -34,7 +35,7 @@ export function Messages({ complaintId, canManage, closed }: Props) {
     return () => {
       current = false
     }
-  }, [complaintId, reload])
+  }, [complaintId, reload, version])
 
   const retry = useCallback(() => {
     setProblem('')
