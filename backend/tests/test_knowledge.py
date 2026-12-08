@@ -1,6 +1,7 @@
 """Day 7: solutions and knowledge. Versions, independent approval, step-up password,
 retire and restore, documents, search, and the Contact Us list."""
 
+import functools
 import io
 import zipfile
 
@@ -78,6 +79,7 @@ def retire(client, solution_id, password=PASSWORD, reason="Printers replaced"):
     )
 
 
+@functools.cache  # the same bytes every time (a zip stores the time it was written)
 def docx_bytes() -> bytes:
     document = Document()
     document.add_paragraph("Steps")

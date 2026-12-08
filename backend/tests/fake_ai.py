@@ -43,7 +43,7 @@ class FakeAi:
         size = math.sqrt(sum(x * x for x in v))
         return [x / size for x in v]
 
-    def embed(self, texts, config):
+    def embed(self, texts, config, **_):
         if self.down:
             raise ai_client.AiUnavailable("fake: down")
         self.embedded += texts

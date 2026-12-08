@@ -1,6 +1,7 @@
-// Accessibility checks written for this project (no extra package):
-// labels, names, headings, language, text contrast (light and dark) and keyboard use.
-// They do NOT replace a test with a real screen reader (NVDA on Windows, Orca on Linux).
+// Accessibility checks written for this project: labels, names, headings, language,
+// text contrast (light and dark) and keyboard use, plus (Day 9) the axe checker.
+// They do NOT replace a test with a real screen reader (Narrator or NVDA on Windows).
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 const PASSWORD = 'E2e-password-123'
@@ -18,8 +19,20 @@ interface Problem {
   where: string
 }
 
-// Runs inside the page and lists every problem found.
+// Our own checks plus the axe checker (Day 9, WCAG 2.1 A and AA rules).
 async function audit(page: Page): Promise<Problem[]> {
+  const ours = await ownChecks(page)
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  const axe = result.violations.flatMap((v) =>
+    v.nodes.map((n) => ({ rule: `axe ${v.id}: ${v.help}`, where: n.target.join(' ') })),
+  )
+  return [...ours, ...axe]
+}
+
+// Runs inside the page and lists every problem found.
+async function ownChecks(page: Page): Promise<Problem[]> {
   return page.evaluate(() => {
     const problems: { rule: string; where: string }[] = []
     const describe = (el: Element) =>
@@ -118,6 +131,7 @@ const PAGES: [string, string[]][] = [
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every main screen passes the checks (${theme} mode)`, async ({ page }) => {
+    test.setTimeout(120_000) // about 20 screens, each checked twice
     await page.emulateMedia({ colorScheme: theme })
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme) // same key as src/lib/theme.ts
     await page.goto('/login')

@@ -40,3 +40,4 @@ Thumbs.db
 # Linux deployment
 deploy/certs/
 bundle/
+restore-check/

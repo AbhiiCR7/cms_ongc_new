@@ -37,6 +37,7 @@ def test_settings(tmp_path_factory) -> Settings:
         # Off here so tests do not depend on this PC; test_scanning.py turns it on.
         malware_scan="off",
         ai_worker=False,  # tests run the AI worker by hand (tests/test_ai.py: work)
+        complaints_per_hour=0,  # test_hardening.py turns the limit on
     )
     admin = create_engine(Settings().database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:

@@ -36,10 +36,12 @@ class Match:
 
 
 def find(
-    db: Session, question: str, teams: Iterable[str], config: Settings, *, limit: int = 5
+    db: Session, question: str, teams: Iterable[str], config: Settings, *, limit: int = 5,
+    wait_seconds: float | None = None,
 ) -> list[Match]:
-    """Best piece per solution, closest first. Raises AiUnavailable."""
-    vector = ai_client.embed([question[:MAX_QUESTION]], config)[0]
+    """Best piece per solution, closest first. Raises AiUnavailable (AiBusy when every
+    search slot stays taken for wait_seconds; background jobs pass a long wait)."""
+    vector = ai_client.embed([question[:MAX_QUESTION]], config, wait_seconds=wait_seconds)[0]
     distance = SolutionChunk.embedding.op("<=>", return_type=Float)(vector)
     rows = db.execute(
         select(SolutionChunk, SolutionVersion, Solution, (1 - distance).label("similarity"))

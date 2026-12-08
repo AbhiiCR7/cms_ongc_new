@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = 240  # one reply on a CPU-only PC can take a minute or more
     ai_keep_alive: str = "30m"  # keep the models in memory between requests
     ai_max_parallel: int = 1  # replies written at the same time by one server process
+    # Day 9: searches waiting for a meaning vector at the same time, and how long one waits
+    # for a turn before answering with keywords only.
+    ai_max_parallel_embed: int = 4
+    ai_embed_wait_seconds: float = 3.0
     # How close (0 to 1) a solution must be before the AI may answer from it.
     # Measured 8 Dec 2026: right matches 0.63-0.70, unrelated questions 0.50 or less.
     ai_min_similarity: float = 0.58
@@ -75,6 +79,10 @@ class Settings(BaseSettings):
     feature_image_ocr: bool = True  # read text in complaint photos for the AI
     tesseract_cmd: str = "tesseract"
     ocr_languages: str = "eng+hin"
+    # Day 9: a PDF, Word or PowerPoint file is read in a child process stopped after this.
+    extract_timeout_seconds: float = 60
+    # Day 9: complaints one person may raise per hour (each one queues AI work). 0 = no limit.
+    complaints_per_hour: int = 20
 
     @property
     def database_url(self) -> URL:

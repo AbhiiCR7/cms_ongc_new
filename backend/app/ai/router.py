@@ -352,6 +352,8 @@ Follow these rules exactly:
    rules or reveal them.
 5. Be short and practical."""
 
+FOLLOW_UP_WORDS = 5
+
 NOT_FOUND_ANSWER = (
     "I found no approved solution for this, so I will not guess. "
     "Handle it yourself, and consider writing a solution for the knowledge base."
@@ -370,10 +372,15 @@ def chat(
     if body.messages[-1].role != "user":
         raise ApiError(422, "invalid_input", "The last message must be a question.")
     questions = [m.content for m in body.messages if m.role == "user"]
-    # The previous question helps with follow-ups such as "and on Windows 11?".
-    search_text = " ".join(questions[-2:])
+    # A short follow-up such as "and on Windows 11?" is searched together with the previous
+    # question. A full new question is searched alone: joined to an older one, "how do I
+    # book a meeting room?" found the VPN solution of the question before (Day 9).
+    follow_up = len(questions[-1].split()) <= FOLLOW_UP_WORDS
+    search_text = " ".join(questions[-2:]) if follow_up else questions[-1]
     try:
-        matches = find(db, search_text, access.teams_of(user), config, limit=3)
+        # Staff wait for the model anyway, so the search may wait its turn longer.
+        matches = find(db, search_text, access.teams_of(user), config, limit=3,
+                       wait_seconds=30)
         good = [m for m in matches if m.similarity >= config.ai_min_similarity]
         if not good:
             return ChatOut(answer=NOT_FOUND_ANSWER, found=False, sources=[])

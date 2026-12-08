@@ -71,7 +71,7 @@ def index_next(engine: Engine, config: Settings) -> bool:
             vectors = []
             for start in range(0, len(pieces), BATCH):
                 batch = [p[1] for p in pieces[start : start + BATCH]]
-                vectors += ai_client.embed(batch, config)
+                vectors += ai_client.embed(batch, config, wait_seconds=config.ai_timeout_seconds)
         except ai_client.AiUnavailable:
             version.index_state = IndexState.WAITING
             version.index_not_before = datetime.now(UTC) + RETRY

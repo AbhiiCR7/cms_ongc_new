@@ -1,4 +1,4 @@
-# API contract (draft v0.8, both developers must agree)
+# API contract (draft v0.9, both developers must agree)
 
 ## Common rules
 - Base path `/api/v1` (since Day 5; `/api/...` without `v1` no longer exists). JSON, except file uploads (`multipart/form-data`).
@@ -11,7 +11,7 @@
 - Validation errors (422) also carry `error.details`: `[{"field": "...", "message": "..."}]`.
 - Status codes: 400 bad input, 401 not signed in, 403 not allowed, 404 not found
   (also used when a user may not know the item exists), 409 rule conflict,
-  413 file too large, 422 validation, 429 too many attempts, 500 server error, 503 unavailable.
+  413 file too large, 422 validation, 429 too many attempts or complaints, 500 server error, 503 unavailable.
 - Lists: `?page=1&page_size=20` returns `{"items": [], "total": 0, "page": 1, "page_size": 20}`
 
 ## Fixed values
@@ -188,6 +188,15 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 
 Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 `software` and `uncertain`; `super_admin` sees all.
+
+## Day 9 rules (hardening)
+- **Complaint limit.** `POST /complaints` answers **429 `too_many_complaints`** when the same
+  person raised `COMPLAINTS_PER_HOUR` (default 20, `0` = no limit) complaints in the last hour.
+  The message says to wait or add details to an open complaint. Each complaint queues AI work.
+- **Drafts** that stopped the server more than 5 times become `failed` with a note.
+- **Chat** searches the last question alone; a short follow-up (5 words or fewer) is searched
+  together with the question before it.
+- Nothing else in the contract changed. (v0.9, changed by the agent alone in solo mode.)
 
 ## Day 8 rules (AI)
 - **Only approved knowledge.** Meaning search, drafts, chat and self-help use only the

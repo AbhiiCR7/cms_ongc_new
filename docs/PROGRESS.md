@@ -1,5 +1,52 @@
 # Progress diary
 
+## Day 9: done (hardening), 8 Dec 2026, Windows only
+Branch `feat/day-09-hardening` (from `feat/day-08-ai`).
+
+Security review of the Day 8 AI code. No way found to see other people's data or to get AI
+text to an employee without approval. Fixed (each with a test, `tests/test_hardening.py`):
+- PDF, Word and PowerPoint text is read in a child process stopped after 60 s (zip bombs, slow PDFs).
+- Photos over 40 million pixels are not given to OCR.
+- A draft that stopped the server more than 5 times becomes `failed` (no endless loop).
+- At most 20 complaints per person per hour (429 `too_many_complaints`), so nobody floods the AI.
+- The attachment block in the prompt is escaped twice (defence in depth).
+- The staff chat answered a new, unrelated question from the previous question's topic (found
+  by the browser run). Now only short follow-ups (5 words or fewer) are searched with the previous one.
+
+AI evaluation (`scripts/ai_eval.py`, real models, 42 complaints incl. Hindi): the right solution
+came first for 31 of 32; all 10 unrelated refused (highest 0.546). At 0.58: 28 drafted, 0 wrong
+drafts, 3 sent to the team. **0.58 kept** (decision 37). Found and fixed: `>` came back as `›`.
+Seen: one draft left out a safety step; the admin must compare with the sources.
+
+Load test (`scripts/load_test.py`, 50 people, 5 rounds, real AI, 300 fake solutions):
+- Run 1: 1,103 requests, **0 errors**, but plain pages slowed to 0.8 s typical, 3.7-5 s for the
+  slowest 5%, 7.7 s at worst. Cause: while the model wrote drafts the CPU was full, and each search
+  waiting for a meaning vector held one of the server's 40 threads.
+- Fix: at most 4 searches wait for the AI, for 3 s at most, then keyword results (decision 42).
+  Background jobs and the staff chat may wait longer.
+- Run 3 (after the fix): **0 errors, 0 "busy"**, 35 s instead of 64 s. Plain pages 0.41-0.57 s
+  typical, 1.1-1.4 s for the slowest 5%, 1.8 s at worst. Search and self-help 3.5-4 s typical
+  while 100 drafts were being written (0.8 s on a quiet server with 300 solutions). Chat 4.5 s.
+- All 100 drafts finished in about 6 minutes (24 ready, 76 no match, 0 failed, 0 lost).
+  300 solutions were read for meaning search in 3.5 minutes. Database container: 230 MB.
+- Sign-in takes about 1.2 s when 50 people sign in at the same moment (Argon2 is slow on purpose).
+
+Backup and restore (`deploy\backup.ps1`, `deploy\restore.ps1`): backed up the real database and
+uploads, restored into a separate database, every table count, audit row and file identical, the
+app signed in, opened complaints, downloaded the file and searched on the copy. A damaged backup
+is refused (checksum), and the live data is never overwritten without `-Force`.
+
+Accessibility: the axe checker (`@axe-core/playwright`, approved) now runs on every screen and
+scenario, light and dark, together with our own checks. It found no problems.
+
+Tests: **335 backend** (11 new hardening tests, fake AI), 10 opt-in skipped; **7 real-model** tests passed again; **79 browser** (3 new axe tests; axe also inside the 8 scenario checks); lint and type check clean. Real Defender tests not re-run (upload code unchanged).
+
+Cut: step-up (password again) for reject and user management (decision 40).
+Not tested: Edge, Firefox, Linux (skipped on instruction); a real second device and Narrator
+(`docs/MANUAL_TESTS.md`); load on the real server hardware; a memory limit for the file reader.
+Next: Day 10, offline install, release, acceptance tests, handover.
+
+
 ## Day 8: done (the AI), 8 Dec 2026, Windows only
 Branch `feat/day-08-ai` (from `feat/day-07-knowledge`).
 

@@ -51,6 +51,24 @@ def load_visible(db: Session, user: User, complaint_id: int, *, lock: bool = Fal
     return complaint
 
 
+def limit_complaints(db: Session, user: User, config: Settings) -> None:
+    """Day 9: one person cannot flood the queue (and the AI) with complaints.
+    The user's row is locked so two requests at the same moment count correctly."""
+    if config.complaints_per_hour <= 0:
+        return
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    since = datetime.now(ZoneInfo("UTC")) - timedelta(hours=1)
+    recent = db.scalar(
+        select(func.count()).where(Complaint.user_id == user.id, Complaint.reported_on >= since)
+    )
+    if recent >= config.complaints_per_hour:
+        raise ApiError(
+            429, "too_many_complaints",
+            f"You have raised {recent} complaints in the last hour. Please wait a little, "
+            "or add details to one of your open complaints.",
+        )
+
+
 @router.post("", response_model=ComplaintOut, status_code=201)
 def create_complaint(
     body: ComplaintCreate,
@@ -66,6 +84,7 @@ def create_complaint(
             "Choose a valid issue type.",
             [{"field": "issue_type_id", "message": "Choose a valid issue type."}],
         )
+    limit_complaints(db, user, request.app.state.settings)
     # Software and hardware types decide the team. "Other" is guessed from the words.
     team = issue_type.team
     if team == Team.UNCERTAIN:

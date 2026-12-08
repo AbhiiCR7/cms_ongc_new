@@ -76,7 +76,7 @@ def build_prompt(description: str, files: str, sources: list[Match]) -> str:
     return (
         f"<sources>\n{numbered}\n</sources>\n\n"
         f"<complaint>\n{as_data(description)}\n</complaint>\n\n"
-        f"<attachments>\n{files or '(none)'}\n</attachments>\n\n"
+        f"<attachments>\n{as_data(files) or '(none)'}\n</attachments>\n\n"
         "Write the reply to the employee now, following the rules."
     )
 
@@ -89,6 +89,10 @@ def check_reply(reply: str, count: int) -> tuple[str | None, list[int]]:
     if not cited:
         return None, []  # an answer that names no source is not grounded
     cleaned = CITATION.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= count else "", reply)
+    # as_data() turned < and > into ‹ and › in the prompt; the model copies them. Put the
+    # real signs back so "File > Options" reads as approved. (Safe: the reply is plain
+    # text, shown as text, and a team admin reads it before anyone else sees it.)
+    cleaned = cleaned.replace("‹", "<").replace("›", ">")
     return cleaned.strip(), cited
 
 
@@ -116,7 +120,8 @@ def write(db: Session, complaint: Complaint, config: Settings) -> dict:
     """What the draft becomes: status, text, sources, ... Raises AiUnavailable."""
     files = attachment_text(complaint, config)
     question = complaint.description + ("\n" + files[:1000] if files else "")
-    matches = find(db, question, teams_for(complaint), config, limit=MAX_SOURCES)
+    matches = find(db, question, teams_for(complaint), config, limit=MAX_SOURCES,
+                   wait_seconds=config.ai_timeout_seconds)  # a background job may wait
     result = {"best_score": matches[0].similarity if matches else None}
     good = [m for m in matches if m.similarity >= config.ai_min_similarity]
     if not good:
@@ -143,6 +148,12 @@ def draft_next(engine: Engine, config: Settings) -> bool:
         db.commit()
         if draft_id is None:
             return False
+        if db.get(AiDraft, draft_id).attempts > MAX_ATTEMPTS:
+            # Taken over again and again: the server stopped while writing it each time
+            # (for example a file that crashes the reader). Give up instead of looping.
+            finish(db, draft_id, {"status": DraftStatus.FAILED,
+                                  "note": "The AI draft stopped several times and was given up."})
+            return True
         complaint = db.scalars(
             select(Complaint).join(AiDraft, AiDraft.complaint_id == Complaint.id)
             .where(AiDraft.id == draft_id)

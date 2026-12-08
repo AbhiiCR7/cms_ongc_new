@@ -56,13 +56,34 @@ Complaint access is decided in `backend/app/complaints/access.py`.
   admin approves it; drafts answer 403 to employees. Answer documents only while the solution
   is active. Chat for staff only, their own teams only.
 
+- Day 9 hardening (security review of the AI code, 8 Dec 2026):
+  - PDF, Word and PowerPoint text is read in a separate child process, stopped after
+    `EXTRACT_TIMEOUT_SECONDS` (60). A zip bomb or a slow PDF cannot freeze the AI worker.
+  - Photos over 40 million pixels are never given to OCR (only the header is read).
+  - A draft that stopped the server more than 5 times is marked `failed` (no endless retry).
+  - One person may raise `COMPLAINTS_PER_HOUR` (20) complaints per hour, so nobody can flood
+    the queue and the AI. 429 `too_many_complaints`.
+  - The attachment block in the prompt is escaped a second time (defence in depth).
+  - Reviewed and found correct: every AI route checks the user on the server; employees get 403
+    on drafts and only ever see approved text; answer documents only while the solution is
+    active; chat limited to the person's teams; roles in chat limited to user/assistant;
+    question and message lengths limited; keyword search escapes `%` and `_`.
+- Backup and restore on Windows: `deploy\backup.ps1`, `deploy\restore.ps1` (checksums checked;
+  refuses to overwrite live data without `-Force`; tested 8 Dec 2026, see PROGRESS).
+
 ## Known gaps (not yet done)
 - Virus scanning uses Windows Defender only (`MALWARE_SCAN=defender`). With `off`, or on Linux (parked), uploads are not scanned; production must not run like that. Files uploaded before 8 Dec 2026 were not rescanned.
-- Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet.
+- Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet
+  (planned for Day 9, cut for time; user management is super admin only).
+- The child process that reads documents has a time limit but no memory limit on Windows.
+- An AI draft can leave out a step of the solution (seen once in the Day 9 evaluation: "Do not
+  turn the antivirus off" was dropped). The admin must compare the draft with its sources.
+- The staff chat accepts earlier "assistant" messages from the browser; a staff member could
+  fake them. Staff only, and the answer must still cite a real source.
 - Password-protected or unusual containers may hide content from the scanner; a clean scan is not a guarantee.
-- Documents are read on the server (pypdf, python-docx, python-pptx, Tesseract) with page, size and time limits, but not in a separate sandbox process. A hostile PDF could make the worker slow.
+- Documents are read in a child process with a time limit (Day 9), but not in a locked-down sandbox.
 - Prompt injection is reduced, not impossible: the human approval of every reply is the real safeguard. The chat answer goes to staff without approval (staff only).
 - Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
 - Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).
 - HTTPS and the offline install are not tested yet (Day 10).
-- No load test yet (Day 9).
+- Load tested with 50 people at once on one Windows PC only (Day 9); not on the real server.

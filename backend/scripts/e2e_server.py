@@ -35,7 +35,8 @@ def main() -> None:
     # Test uploads go to a throwaway folder, never the real upload folder.
     uploads = Path(tempfile.mkdtemp(prefix="smartdesk-e2e-uploads-"))
     config = Settings(
-        postgres_db=E2E_DB, cookie_secure=False, upload_dir=uploads, ai_worker_seconds=0.3
+        postgres_db=E2E_DB, cookie_secure=False, upload_dir=uploads, ai_worker_seconds=0.3,
+        complaints_per_hour=0,  # browser and load tests raise many complaints quickly
     )
     if os.environ.get("E2E_REAL_AI") != "1":
         FakeAi().install_for_good()

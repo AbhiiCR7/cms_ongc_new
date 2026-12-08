@@ -39,6 +39,12 @@
 | 34 | 2026-12-08 | No vector index (HNSW) in the pilot: an exact scan of a few thousand pieces takes milliseconds and never misses a result; add an index above about 50,000 pieces | Simpler and exact |
 | 35 | 2026-12-08 | The AI worker is one daemon thread per server process; jobs are claimed in the database (`SKIP LOCKED`) with a 10-minute lease | No extra software; stopping the server never waits for a slow reply |
 | 36 | 2026-12-08 | A reply must cite at least one given source, otherwise it is treated as "no answer" | A cheap check that the model used the sources (rule 7) |
+| 37 | 2026-12-08 | Keep `AI_MIN_SIMILARITY = 0.58` after the Day 9 evaluation (42 complaints: 28 right, 0 wrong drafts, 3 sent to the team, all 10 unrelated refused; highest unrelated 0.546) | 0.56 gives the same; 0.54 starts letting unrelated through; higher only misses more |
+| 38 | 2026-12-08 | Documents are read in a child Python process with a 60 s limit | A hostile file can then only waste that process, never the AI worker |
+| 39 | 2026-12-08 | At most 20 complaints per person per hour (`COMPLAINTS_PER_HOUR`, 0 = off) | Each complaint queues AI work; nobody can flood the queue. Real users raise far fewer |
+| 40 | 2026-12-08 | Step-up for reject and user management postponed (cut on Day 9) | Plan's cut order; user management is super admin only and cookies are HTTP-only and SameSite=Strict |
+| 41 | 2026-12-08 | Windows backup = `pg_dump -Fc` written inside the container and copied out, uploads as zip, SHA-256 list | PowerShell pipes damage binary data; the checksum list catches a damaged copy |
+| 42 | 2026-12-08 | At most 4 searches wait for a meaning vector at once, for 3 s (`AI_MAX_PARALLEL_EMBED`, `AI_EMBED_WAIT_SECONDS`), then keywords; background jobs and staff chat wait longer | Day 9 load test: waiting searches held the server's threads and slowed every page (7.7 s worst, now 1.8 s) |
 
 ## Open questions (blocking items marked)
 1. What status words does the existing CMS use? (SOLVED/UNSOLVED mapping to be documented.)
