@@ -1,5 +1,18 @@
 # Progress diary
 
+## After Day 7: the untested items, 8 Dec 2026
+- Real Word, Excel, PowerPoint and the Windows PDF engine open the uploaded files and both
+  reports; every download is byte for byte the original.
+- **Found:** a virus file crashed the upload (500), and a virus inside a PPTX was stored.
+  **Fixed:** `app/scanning.py` scans every upload with Windows Defender
+  (`MALWARE_SCAN=defender` in `.env`), refuses and audits flagged files, and refuses
+  uploads if the scanner cannot run. Files uploaded earlier were not rescanned.
+- All browser tests pass through the PC's network address (not only localhost).
+- **Found:** every page had the same tab title and page changes were not announced. Fixed.
+- Still needs a person: `docs/MANUAL_TESTS.md` (second device, Narrator). Edge, Firefox and
+  Linux skipped on the owner's instruction.
+
+
 ## Day 7: done (solutions and knowledge), 7 Dec 2026, Windows only
 Branch `feat/day-07-knowledge` (from `feat/day-06-notifications-reports`). Linux work stays parked
 on `fix/linux-release-tests` (decision 13).

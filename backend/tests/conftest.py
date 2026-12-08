@@ -33,6 +33,8 @@ def test_settings(tmp_path_factory) -> Settings:
         cookie_secure=False,
         upload_dir=tmp_path_factory.mktemp("uploads"),
         max_upload_mb=1,
+        # Off here so tests do not depend on this PC; test_scanning.py turns it on.
+        malware_scan="off",
     )
     admin = create_engine(Settings().database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:

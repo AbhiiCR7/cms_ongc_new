@@ -1,6 +1,7 @@
 """All settings come from environment variables or the .env file."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -41,6 +42,10 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("uploads")
     max_upload_mb: int = 20
     max_files_per_complaint: int = 5
+    # Virus check of uploads: "defender" (Windows Defender) or "off".
+    malware_scan: Literal["off", "defender"] = "off"
+    defender_path: Path = Path(r"C:\Program Files\Windows Defender\MpCmdRun.exe")
+    scan_timeout_seconds: int = 60
 
     # Start and end dates in searches and reports are days in this time zone.
     timezone: str = "Asia/Kolkata"

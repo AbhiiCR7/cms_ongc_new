@@ -59,6 +59,7 @@ from app.models import (
 )
 from app.notifications.service import notify
 from app.schemas import UserRef
+from app.scanning import MalwareFound
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"])
 view = require_permission("solutions.view")
@@ -403,7 +404,12 @@ def add_file(
             409, "too_many_files",
             f"A version can have at most {config.max_files_per_complaint} files.",
         )
-    stored = uploads.save_upload(file, config, uploads.SOLUTION_TYPES, uploads.SOLUTION_LABEL)
+    try:
+        stored = uploads.save_upload(file, config, uploads.SOLUTION_TYPES, uploads.SOLUTION_LABEL)
+    except MalwareFound:
+        log(db, request, "solution.file_blocked", user, version.solution)
+        db.commit()
+        raise
     try:
         attachment = SolutionFile(
             version_id=version.id, original_name=stored.original_name,

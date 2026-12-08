@@ -23,6 +23,7 @@ from app.errors import ApiError
 from app.models import Attachment, Complaint, IssueType, Role, Status, Team, User
 from app.notifications.service import notify, team_staff
 from app.schemas import ComplaintCreate, ComplaintOut, ComplaintPage, FileOut
+from app.scanning import MalwareFound
 
 router = APIRouter(prefix="/api/v1/complaints", tags=["complaints"])
 files_router = APIRouter(prefix="/api/v1/files", tags=["files"])
@@ -210,7 +211,15 @@ def upload_file(
             "too_many_files",
             f"A complaint can have at most {config.max_files_per_complaint} files.",
         )
-    stored = uploads.save_upload(file, config)
+    try:
+        stored = uploads.save_upload(file, config)
+    except MalwareFound:
+        audit.record(
+            db, request, "file.blocked", actor=user, target_type="complaint",
+            target_id=complaint.id,
+        )
+        db.commit()
+        raise
     try:
         attachment = Attachment(
             complaint_id=complaint.id,

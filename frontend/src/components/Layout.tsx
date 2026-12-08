@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { messageOf, type Role } from '@/lib/api'
 import { ROLE_LABELS } from '@/lib/roles'
 import { cn } from '@/lib/utils'
+import { usePageAnnounce } from '@/lib/usePageAnnounce'
 
 interface Item {
   label: string
@@ -57,6 +58,7 @@ export function Layout() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState('')
+  usePageAnnounce()
   if (!user) return null
 
   const items = MENU.filter((item) => !item.roles || item.roles.includes(user.role))

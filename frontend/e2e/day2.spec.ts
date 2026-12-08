@@ -179,7 +179,7 @@ test('nothing is loaded from outside this computer', async ({ page }) => {
   const outside: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
-    if (!['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol !== 'data:') {
+    if (!['127.0.0.1', 'localhost', process.env.E2E_HOST].includes(url.hostname) && url.protocol !== 'data:') {
       outside.push(request.url())
     }
   })

@@ -45,9 +45,9 @@ Complaint access is decided in `backend/app/complaints/access.py`.
   as attachment with `nosniff`, visibility same as the version, every download audited.
 
 ## Known gaps (not yet done)
-- No malware scanning of uploads (needs an approved scanner; production must refuse uploads without one).
+- Virus scanning uses Windows Defender only (`MALWARE_SCAN=defender`). With `off`, or on Linux (parked), uploads are not scanned; production must not run like that. Files uploaded before 8 Dec 2026 were not rescanned.
 - Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet.
-- Solution documents are not scanned for malware (same gap as complaint files).
+- Password-protected or unusual containers may hide content from the scanner; a clean scan is not a guarantee.
 - Solution text is shown as plain text, never as HTML; documents are not opened or converted on the server yet (Day 8 will, in a parser with limits).
 - Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
 - Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).

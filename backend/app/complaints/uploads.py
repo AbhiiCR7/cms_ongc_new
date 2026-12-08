@@ -5,14 +5,16 @@ A file is accepted only if ALL of these are true:
   2. its real content matches that extension (not just the name),
   3. it is not empty and not larger than the limit.
 The name chosen by the user is never used as a path: files are stored under a
-random name. Malware scanning is NOT done here; ask IT which scanner to use.
+random name. It is then checked for viruses (app/scanning.py, MALWARE_SCAN).
 """
 
+import errno
 import hashlib
 import os
 import re
 import uuid
 import zipfile
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from fastapi import UploadFile
 
 from app.config import Settings
 from app.errors import ApiError
+from app.scanning import MalwareFound, scan_file
 
 PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -144,12 +147,23 @@ def save_upload(
                 out.write(chunk)
         if size == 0:
             raise reject("The file is empty.")
+        # Scan first: a blocked file cannot even be read by the checks below.
+        scan_file(partial, config)
         if not _content_matches(content_type, head, partial):
             raise reject(f"The content of this file does not match a {extension} file.")
         stored_name = f"{token}{extension}"
         os.replace(partial, folder / stored_name)
+    except OSError as error:
+        with suppress(OSError):
+            partial.unlink(missing_ok=True)
+        # The server's own antivirus can block the file while it is being saved.
+        # Windows then reports "invalid argument" or error 225 (virus found).
+        if error.errno == errno.EINVAL or getattr(error, "winerror", None) == 225:
+            raise MalwareFound() from None
+        raise
     except BaseException:
-        partial.unlink(missing_ok=True)
+        with suppress(OSError):
+            partial.unlink(missing_ok=True)
         raise
     return StoredFile(stored_name, original_name, content_type, size, digest.hexdigest())
 

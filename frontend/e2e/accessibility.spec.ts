@@ -327,3 +327,23 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found, JSON.stringify(found, null, 1)).toEqual([])
   })
 }
+
+test('a screen reader is told when the page changes', async ({ page }) => {
+  await signIn(page, 'superadmin')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const titles = new Set<string>()
+  for (const name of ['Contact Us', 'About', 'Docs', 'Solutions']) {
+    await menu.getByRole('link', { name }).click()
+    const heading = page.getByRole('heading', { level: 1 })
+    await expect(heading).toBeFocused()
+    await expect(page).toHaveTitle(`${await heading.textContent()} – SmartDesk AI`)
+    titles.add(await page.title())
+  }
+  expect(titles.size).toBe(4)
+
+  // The first Tab on a freshly loaded page offers to jump past the menu.
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+})
