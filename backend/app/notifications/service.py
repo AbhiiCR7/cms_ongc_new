@@ -36,12 +36,15 @@ def notify(
     kind: str,
     message: str,
     recipients: Iterable[User | None],
-    actor: User,
+    actor: User | None,  # None: the system (for example the AI worker)
     *,
     solution_id: int | None = None,
 ) -> int:
     """Never tells people about their own action. Returns how many were told."""
-    people = {p.id: p for p in recipients if p is not None and p.active and p.id != actor.id}
+    people = {
+        p.id: p for p in recipients
+        if p is not None and p.active and (actor is None or p.id != actor.id)
+    }
     for user_id in sorted(people):
         note = Notification(
             user_id=user_id,

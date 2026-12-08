@@ -1,4 +1,4 @@
-# API contract (draft v0.7, both developers must agree)
+# API contract (draft v0.8, both developers must agree)
 
 ## Common rules
 - Base path `/api/v1` (since Day 5; `/api/...` without `v1` no longer exists). JSON, except file uploads (`multipart/form-data`).
@@ -21,7 +21,7 @@
 - complaint status: `NEW`, `ASSIGNED`, `IN_PROGRESS`, `WAITING_FOR_EMPLOYEE`,
   `WAITING_FOR_APPROVAL`, `ESCALATED`, `RESOLVED`, `CLOSED`, `REOPENED`
 - solution version state: `draft`, `pending`, `approved`, `rejected`, `retired`
-- draft state: `generating`, `pending`, `approved`, `rejected`, `failed`
+- AI draft state: `generating`, `pending`, `no_match`, `failed`, `approved`, `rejected`, `replaced`
 
 ## Allowed status moves
 | From | To |
@@ -167,21 +167,50 @@ team), Other (uncertain). `team` is the same value as "category" elsewhere in th
 | POST /solutions/{id}/retire | `solutions.retire`, own team | `{password, reason}` → Solution; no longer searchable | 7 |
 | POST /solutions/{id}/restore | writer | starts a new draft; the solution is live again only when it is approved | 7 |
 | GET /approvals | `solutions.approve` | pending versions of the caller's teams, oldest first, never the caller's own | 7 |
-| GET /search?q= | `solutions.view` | keyword search (every word, title or text) over approved versions of active solutions of the caller's teams; `[{solution_id, version_id, title, team, snippet, score}]` | 7 |
+| GET /search?q= | `solutions.view` | keyword (every word) + meaning search over approved versions of active solutions of the caller's teams; `[{solution_id, version_id, title, team, snippet, score, match: keyword/meaning/both, similarity}]`; header `X-Search-Note: meaning-unavailable` when the AI is away | 7, 8 |
 | GET /contacts | signed in | Contact Us list in order | 7 |
 | POST, PATCH, DELETE /contacts[/{id}] | `contacts.manage` (super admin) | `{name, position?, email?, phone?, sort_order?}` | 7 |
 | POST /complaints/{id}/feedback | owner only | `{version, solved, reason?}` on a RESOLVED complaint → Complaint. `true` closes it; `false` reopens it and needs `reason` (5-1000 characters), which is also added as a message | 6 |
-| GET /complaints/{id}/draft | admin of category | draft, sources, score | 8 |
-| POST /drafts/{id}/approve | admin of category | `{text}` (may be edited) | 8 |
-| POST /drafts/{id}/reject | admin of category | `{reason}` | 8 |
-| GET /complaints/{id}/solution | owner | approved reply and files only | 8 |
-| GET /suggestions?q= | signed in | titles of approved solutions (feature flag) | 8 |
+| GET /features | signed in | `{ai, suggestions, image_ocr}` (switched on or off in `.env`) | 8 |
+| GET /complaints/{id}/draft | admin of category | latest AiDraft or `null`; employees 403 | 8 |
+| POST /complaints/{id}/draft | admin of category | a new draft (201); the waiting one becomes `replaced`; 409 `draft_busy`, `complaint_closed`, `ai_off` | 8 |
+| POST /drafts/{id}/approve | admin of category | `{version, text}` (text may be edited; version = the complaint's) → Complaint, now RESOLVED; 409 `not_pending`, `complaint_closed`, `stale_version` | 8 |
+| POST /drafts/{id}/reject | admin of category | `{reason}` (5-1000) → AiDraft; the complaint does not change | 8 |
+| GET /complaints/{id}/solution | owner or admin of category | the approved answer `{text, approved_by, approved_at, titles, files}` or `null` | 8 |
+| GET /complaints/{id}/solution/files/{file_id} | owner or admin of category | a document of the answer (only while its solution is active); audited | 8 |
+| GET /self-help?q= | signed in | up to 3 approved solutions word for word `{items: [{solution_id, title, team, body, similarity, files}], mode: meaning or keyword}` | 8 |
+| GET /self-help/files/{id} | signed in | a document of an approved version of an active solution; audited | 8 |
+| POST /chat | `solutions.view` | `{messages: [{role, content}]}` (1-12, last is the question) → `{answer, found, sources}`; 503 `ai_busy`, `ai_unavailable`, `ai_off` | 8 |
+| GET /ai/status | super admin | `{ollama, llm_model, embed_model, versions_indexed, versions_waiting, versions_failed, drafts_generating}` | 8 |
 | GET /reports/complaints.docx?start_date=&end_date= | permission `reports.view` | Word file: summary, complaints and action taken | 6 |
 | GET /reports/complaints.xlsx?start_date=&end_date= | permission `reports.view` | Excel: `Summary` sheet + one sheet per issue type (even empty) | 6 |
 | GET /dashboard | admin, super_admin | counts and averages (feature flag) | 9 |
 
 Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 `software` and `uncertain`; `super_admin` sees all.
+
+## Day 8 rules (AI)
+- **Only approved knowledge.** Meaning search, drafts, chat and self-help use only the
+  `approved` version of `active` solutions, checked in the query every time (rule 5).
+- **Drafts.** Each new complaint gets an AiDraft (`generating`), written in the background.
+  No solution closer than `AI_MIN_SIMILARITY` (0.58): `no_match`, the model is not asked and the
+  team is told (rule 7). A reply that names none of its sources, or says NO_ANSWER, is also
+  `no_match`. The employee's text and file text are put in marked blocks as data (rule 8).
+- **Human approval.** Employees never see a draft. They see `final_text` of an `approved` draft
+  (rule 6). Approving resolves the complaint; the employee then answers "Is it fixed?".
+- **AiDraft** `{id, complaint_id, status, text, sources: [{number, solution_id, version_id,
+  title, team, source, similarity, cited, can_open}], best_score, note, model, created_at,
+  finished_at, requested_by, reviewed_by, reviewed_at, final_text, reject_reason, can_review}`.
+- **Self-help** shows approved solution text exactly as approved (no AI writing), to anyone
+  signed in. It replaces the planned `GET /suggestions` (the "suggestions while typing"
+  feature uses it, behind `FEATURE_SUGGESTIONS`).
+- **Chat** is for staff (`solutions.view`) and their teams only. No fitting solution: a fixed
+  "I will not guess" answer, and the model is not asked.
+- **AI away:** search and self-help fall back to keywords; drafts wait and retry (5 tries,
+  then `failed`); chat answers 503. Complaints are always saved.
+- **Notifications:** `draft.ready` and `draft.failed` to the person handling the complaint (or the
+  team). `draft.no_match` only when a person asked for the draft (the team already heard about
+  the new complaint, and the AI panel shows that nothing fits).
 
 ## Day 7 rules
 - **Version states:** `draft` (only the author, and the super admin, can see it) → `pending`
@@ -229,7 +258,7 @@ Admins: `hardware_admin` sees `hardware` and `uncertain`; `software_admin` sees
 {"type": "complaint.created", "complaint_id": 10, "notification_id": 55, "message": "New hardware complaint 10"}
 ```
 Types: `complaint.created`, `complaint.assigned`, `complaint.comment`, `complaint.resolved`,
-`complaint.reopened`, `draft.ready`, `solution.pending`.
+`complaint.reopened`, `draft.ready`, `draft.no_match`, `draft.failed`, `solution.pending`.
 (Day 6 sends `complaint.created`, `complaint.assigned`, `complaint.moved`, `complaint.status`,
 `complaint.comment`, `complaint.resolved`, `complaint.closed`, `complaint.reopened`.)
 

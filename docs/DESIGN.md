@@ -6,7 +6,8 @@ Browser: React app  <--- WebSocket (live alerts)
       | /api (JSON)
 FastAPI: auth | tickets | files | notifications | knowledge | ai
       |                 |                  |
-PostgreSQL+pgvector   uploads folder   ai_client.py --> Ollama
+PostgreSQL+pgvector   uploads folder   ai_client.py --> Ollama (this PC)
+                                       ai worker thread: reads approved solutions, writes drafts
 ```
 
 ## Existing system (from a screenshot, not stored in this repository)
@@ -30,7 +31,7 @@ docker-compose.yml  database
 ## Database tables (built day by day with Alembic)
 users, sessions, audit_log, issue_types, complaints (day 2) · attachments (day 3) · history (day 4) ·
 comments (day 4) · notifications (day 5) · solutions, solution_versions,
-solution_files (day 6) · chunks with vector(1024), feedback (day 7) · ai_drafts (day 8)
+solution_files, contacts (day 7) · solution_chunks with vector(1024), ai_drafts (day 8)
 
 ## Screen design: CHOOSE A OR B
 

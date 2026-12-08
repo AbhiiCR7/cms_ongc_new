@@ -170,7 +170,99 @@ export interface SearchHit {
   title: string
   team: SolutionTeam
   snippet: string
-  score: number
+  score: number // keyword points
+  match: 'keyword' | 'meaning' | 'both'
+  similarity: number | null // meaning match, 0 to 1
+}
+
+// ---------- AI (Day 8) ----------
+
+export type DraftStatus =
+  | 'generating'
+  | 'pending'
+  | 'no_match'
+  | 'failed'
+  | 'approved'
+  | 'rejected'
+  | 'replaced'
+
+export interface DraftSource {
+  number: number
+  solution_id: number
+  version_id: number
+  title: string
+  team: SolutionTeam
+  source: string // "Solution text" or a document name
+  similarity: number
+  cited: boolean // the reply uses it
+  can_open: boolean
+}
+
+export interface AiDraft {
+  id: number
+  complaint_id: number
+  status: DraftStatus
+  text: string | null
+  sources: DraftSource[]
+  best_score: number | null
+  note: string | null
+  model: string | null
+  created_at: string
+  finished_at: string | null
+  requested_by: PersonRef | null
+  reviewed_by: PersonRef | null
+  reviewed_at: string | null
+  final_text: string | null
+  reject_reason: string | null
+  can_review: boolean
+}
+
+export interface Answer {
+  text: string
+  approved_by: PersonRef
+  approved_at: string
+  titles: string[]
+  files: FileInfo[]
+}
+
+export interface SelfHelpHit {
+  solution_id: number
+  title: string
+  team: SolutionTeam
+  body: string
+  similarity: number | null
+  files: FileInfo[]
+}
+
+export interface SelfHelpPage {
+  items: SelfHelpHit[]
+  mode: 'meaning' | 'keyword' // keyword: the AI was not reachable
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface ChatSource {
+  number: number
+  solution_id: number
+  title: string
+  source: string
+  similarity: number
+  cited: boolean
+}
+
+export interface ChatReply {
+  answer: string
+  found: boolean // false: no approved solution fits, nothing was invented
+  sources: ChatSource[]
+}
+
+export interface Features {
+  ai: boolean
+  suggestions: boolean
+  image_ocr: boolean
 }
 
 export interface Contact {
@@ -204,6 +296,16 @@ export class ApiError extends Error {
 }
 
 export const SIGNED_OUT_EVENT = 'smartdesk:signed-out'
+// Sent inside the page for every live event (detail: the event), so open screens can
+// refresh themselves, for example when an AI draft is ready.
+export const LIVE_EVENT = 'smartdesk:live'
+
+export interface LiveEvent {
+  type: string
+  complaint_id: number | null
+  solution_id: number | null
+  message: string
+}
 const HEADER = { 'X-Requested-With': 'smartdesk' }
 const NETWORK_PROBLEM = 'Cannot reach the server. Check your network and try again.'
 
@@ -248,9 +350,12 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   }
   if (response.status === 204) return undefined as T
 
-  const data = await response.json().catch(() => null)
-  if (response.ok && data !== null) return data as T
-  throw errorFrom(response.status, data, path)
+  // `null` is a real answer (for example "no AI draft yet"), so a body that is not
+  // JSON at all is told apart from a body that is JSON null.
+  const NOT_JSON = Symbol('not json')
+  const data = await response.json().catch(() => NOT_JSON)
+  if (response.ok && data !== NOT_JSON) return data as T
+  throw errorFrom(response.status, data === NOT_JSON ? null : data, path)
 }
 
 // Uploads use XMLHttpRequest because fetch cannot report upload progress.
@@ -289,6 +394,31 @@ export function fileUrl(id: number) {
 
 export function solutionFileUrl(id: number) {
   return `/api/v1/solution-files/${id}`
+}
+
+export function answerFileUrl(complaintId: number, fileId: number) {
+  return `/api/v1/complaints/${complaintId}/solution/files/${fileId}`
+}
+
+export function selfHelpFileUrl(id: number) {
+  return `/api/v1/self-help/files/${id}`
+}
+
+// Solution search also says when meaning search was not available (header).
+export async function searchSolutions(q: string) {
+  const path = `/search?q=${encodeURIComponent(q)}`
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, { headers: HEADER })
+  } catch {
+    throw new ApiError(0, NETWORK_PROBLEM)
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok || data === null) throw errorFrom(response.status, data, path)
+  return {
+    hits: data as SearchHit[],
+    meaningMissing: response.headers.get('X-Search-Note') === 'meaning-unavailable',
+  }
 }
 
 export function messageOf(error: unknown) {

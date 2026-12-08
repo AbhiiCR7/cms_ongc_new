@@ -10,8 +10,9 @@ import { Empty, ErrorMessage, Loading } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { SelectField, TextField } from '@/components/ui/field'
-import { api, messageOf, type Page, type SearchHit, type SolutionRow } from '@/lib/api'
+import { api, messageOf, searchSolutions, type Page, type SearchHit, type SolutionRow } from '@/lib/api'
 import { formatDate } from '@/lib/complaints'
+import { percent } from '@/lib/features'
 import { SOLUTION_TEAMS } from '@/lib/knowledge'
 import { KNOWLEDGE_WRITERS } from '@/lib/roles'
 
@@ -31,6 +32,7 @@ export function Solutions() {
   const [word, setWord] = useState('')
   const [hits, setHits] = useState<SearchHit[]>()
   const [searchProblem, setSearchProblem] = useState('')
+  const [meaningMissing, setMeaningMissing] = useState(false)
   const [titleText, setTitleText] = useState(params.get('q') ?? '')
 
   const page = Math.max(1, Number(params.get('page')) || 1)
@@ -64,7 +66,9 @@ export function Solutions() {
     event.preventDefault()
     setSearchProblem('')
     try {
-      setHits(await api<SearchHit[]>(`/search?q=${encodeURIComponent(word.trim())}`))
+      const found = await searchSolutions(word.trim())
+      setHits(found.hits)
+      setMeaningMissing(found.meaningMissing)
     } catch (error) {
       setHits(undefined)
       setSearchProblem(messageOf(error))
@@ -95,7 +99,7 @@ export function Solutions() {
           <div className="min-w-60 flex-1">
             <TextField
               label="Words to find"
-              hint="Every word must appear. Only approved, current solutions are searched."
+              hint="Finds the same words and the same meaning in other words (also Hindi). Only approved, current solutions are searched."
               value={word}
               maxLength={200}
               onChange={(e) => setWord(e.target.value)}
@@ -107,6 +111,11 @@ export function Solutions() {
           </Button>
         </form>
         {searchProblem && <ErrorMessage message={searchProblem} />}
+        {hits && meaningMissing && (
+          <p className="text-sm text-muted-foreground">
+            Searching by meaning is not available right now, so only exact words were matched.
+          </p>
+        )}
         {hits && (
           <ul aria-label="Search results" className="divide-y divide-border rounded-md border border-border">
             {hits.length === 0 && (
@@ -120,6 +129,9 @@ export function Solutions() {
                   {hit.title}
                 </Link>
                 <span className="ml-2 text-sm text-muted-foreground">{SOLUTION_TEAMS[hit.team]}</span>
+                <span className="ml-2 text-sm text-muted-foreground">
+                  {hit.match === 'keyword' ? 'same words' : `meaning match ${percent(hit.similarity)}`}
+                </span>
                 <p className="text-sm">{hit.snippet}</p>
               </li>
             ))}

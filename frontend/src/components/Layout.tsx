@@ -43,7 +43,7 @@ const MENU: Item[] = [
   { label: 'Approvals', icon: ShieldCheck, to: '/approvals', roles: ['approver'] },
   { label: 'Users', icon: Users, to: '/users', roles: ['super_admin'] },
   { label: 'New Issue', icon: SquarePen, to: '/new', roles: ['employee'] },
-  { label: 'Search', icon: Search },
+  { label: 'Search', icon: Search, to: '/assistant' },
   { label: 'Solutions', icon: BookOpen, to: '/solutions', roles: [...ADMINS, 'super_admin', 'approver'] },
   { label: 'Report', icon: FileText, to: '/report', roles: [...ADMINS, 'super_admin'] },
   { label: 'Contact Us', icon: Phone, to: '/contact' },

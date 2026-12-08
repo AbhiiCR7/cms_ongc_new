@@ -14,6 +14,7 @@ from app.auth.passwords import hash_password
 from app.config import Settings
 from app.main import create_app
 from app.models import Role, User
+from tests.fake_ai import FakeAi
 
 TEST_DB = "smartdesk_test"
 PASSWORD = "Test-password-123"
@@ -35,6 +36,7 @@ def test_settings(tmp_path_factory) -> Settings:
         max_upload_mb=1,
         # Off here so tests do not depend on this PC; test_scanning.py turns it on.
         malware_scan="off",
+        ai_worker=False,  # tests run the AI worker by hand (tests/test_ai.py: work)
     )
     admin = create_engine(Settings().database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
@@ -52,11 +54,19 @@ def app(test_settings):
     application = create_app(test_settings)
     with application.state.engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE outbox_events, notifications, solution_files, solution_versions, solutions, contacts, team_members, complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
+            text("TRUNCATE ai_drafts, solution_chunks, outbox_events, notifications, solution_files, solution_versions, solutions, contacts, team_members, complaint_history, complaint_comments, attachments, complaints, sessions, audit_log, users "
             "RESTART IDENTITY CASCADE")
         )
     yield application
     application.state.engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def fake_ai(request, monkeypatch):
+    """Every test talks to a fake AI, except tests marked real_ai (see test_ai_real.py)."""
+    if request.node.get_closest_marker("real_ai"):
+        return None
+    return FakeAi().install(monkeypatch)
 
 
 @pytest.fixture

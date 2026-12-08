@@ -1,6 +1,7 @@
 // "Raise an issue": issue type, description and optional files.
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { Suggestions } from '@/components/ai/Suggestions'
 import { FilePicker, type PickedFile } from '@/components/FilePicker'
 import { ErrorMessage, Loading } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,9 @@ export function NewComplaint() {
   const [types, setTypes] = useState<IssueType[]>()
   const [loadProblem, setLoadProblem] = useState('')
   const [typeId, setTypeId] = useState('')
-  const [description, setDescription] = useState('')
+  // Filled in when coming from "Search" with a problem that had no answer.
+  const start = (useLocation().state as { description?: string } | null)?.description ?? ''
+  const [description, setDescription] = useState(start)
   const [files, setFiles] = useState<PickedFile[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -127,6 +130,7 @@ export function NewComplaint() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+          <Suggestions text={description} />
           <FilePicker
             files={files}
             max={MAX_FILES}

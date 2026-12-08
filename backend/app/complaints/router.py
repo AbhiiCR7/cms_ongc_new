@@ -20,7 +20,7 @@ from app.complaints.workflow import complaint_out, log
 from app.config import Settings
 from app.db import get_db
 from app.errors import ApiError
-from app.models import Attachment, Complaint, IssueType, Role, Status, Team, User
+from app.models import AiDraft, Attachment, Complaint, IssueType, Role, Status, Team, User
 from app.notifications.service import notify, team_staff
 from app.schemas import ComplaintCreate, ComplaintOut, ComplaintPage, FileOut
 from app.scanning import MalwareFound
@@ -79,6 +79,10 @@ def create_complaint(
     db.add(complaint)
     db.flush()
     log(db, complaint, user, "status", None, Status.NEW, "Complaint raised")
+    if request.app.state.settings.ai_enabled:
+        # The AI worker writes a draft reply in the background (Day 8). Files added
+        # in the next seconds are usually included, as the worker starts a moment later.
+        db.add(AiDraft(complaint_id=complaint.id))
     notify(db, complaint, "complaint.created",
            f"New {issue_type.name} complaint #{complaint.id} from {user.full_name}.",
            team_staff(db, team), user)

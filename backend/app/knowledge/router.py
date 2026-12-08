@@ -11,7 +11,7 @@ POST /versions/{id}/submit | withdraw       draft -> pending, and back
 POST /versions/{id}/approve | reject        an approver who is not the author
 GET  /solution-files/{id}                   download a document
 GET  /approvals                             versions waiting for the approver
-GET  /search?q=                             keyword search over approved, current versions
+GET  /search?q=                             keyword + meaning search over approved, current versions
 
 A version is frozen from "pending" on. Changing the words means a new version, which
 needs a new approval. Only the newest APPROVED version of an ACTIVE solution is searchable.
@@ -19,12 +19,15 @@ needs a new approval. Only the newest APPROVED version of an ACTIVE solution is 
 
 from datetime import UTC, datetime
 
+from collections.abc import Iterable
+
 from fastapi import APIRouter, Depends, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import audit
+from app.ai import ai_client, retrieve
 from app.auth.deps import current_user, has_permission, require_permission
 from app.auth.stepup import confirm_password
 from app.complaints import uploads
@@ -49,6 +52,7 @@ from app.knowledge.schemas import (
     VersionUpdate,
 )
 from app.models import (
+    IndexState,
     RolePermission,
     Solution,
     SolutionFile,
@@ -540,6 +544,8 @@ def approve(
             older.status = VersionStatus.SUPERSEDED
     db.flush()  # the old one must step aside before the new one is published
     version.status = VersionStatus.APPROVED
+    version.index_state = IndexState.WAITING  # the AI worker reads it for meaning search
+    version.index_not_before = None
     version.reviewed_by_id = user.id
     version.reviewed_at = datetime.now(UTC)
     solution.title = version.title
@@ -617,24 +623,15 @@ def snippet(body: str, terms: list[str]) -> str:
     return ("…" if start else "") + text + ("…" if start + 200 < len(body) else "")
 
 
-@router.get("/search", response_model=list[SearchHit])
-def search(
-    q: str = Query(..., min_length=1, max_length=200),
-    user: User = Depends(view),
-    db: Session = Depends(get_db),
-):
-    """Every word must appear in the title or text. Only APPROVED versions of ACTIVE
-    solutions are looked at: drafts, pending, rejected, old and retired ones never appear."""
-    terms = [t[:50] for t in q.split()][:8]
-    if not terms:
-        raise ApiError(422, "invalid_input", "Type a word to search for.")
+def keyword_versions(db: Session, terms: list[str], teams: Iterable[str]) -> list[SolutionVersion]:
+    """Approved versions of active solutions that contain every word, best first."""
     query = (
         select(SolutionVersion)
         .join(Solution)
         .where(
             SolutionVersion.status == VersionStatus.APPROVED,
             Solution.status == SolutionStatus.ACTIVE,
-            Solution.team.in_(access.teams_of(user)),
+            Solution.team.in_(list(teams)),
         )
         .options(selectinload(SolutionVersion.solution))
     )
@@ -643,16 +640,63 @@ def search(
         query = query.where(
             or_(SolutionVersion.title.ilike(pattern), SolutionVersion.body.ilike(pattern))
         )
-    hits = []
-    for v in db.scalars(query.limit(200)):
-        score = sum(
-            (3 if t.lower() in v.title.lower() else 0) + (1 if t.lower() in v.body.lower() else 0)
-            for t in terms
+    found = list(db.scalars(query.limit(200)))
+    return sorted(found, key=lambda v: (-keyword_score(v, terms), v.title.lower()))
+
+
+def keyword_score(version: SolutionVersion, terms: list[str]) -> int:
+    return sum(
+        (3 if t.lower() in version.title.lower() else 0)
+        + (1 if t.lower() in version.body.lower() else 0)
+        for t in terms
+    )
+
+
+@router.get("/search", response_model=list[SearchHit])
+def search(
+    request: Request,
+    response: Response,
+    q: str = Query(..., min_length=1, max_length=200),
+    user: User = Depends(view),
+    db: Session = Depends(get_db),
+):
+    """Keyword (every word in the title or text) plus meaning search (Day 8). Only
+    APPROVED versions of ACTIVE solutions are looked at: drafts, pending, rejected, old
+    and retired ones never appear. If the AI is away, keyword results still come back
+    with the header X-Search-Note: meaning-unavailable."""
+    terms = [t[:50] for t in q.split()][:8]
+    if not terms:
+        raise ApiError(422, "invalid_input", "Type a word to search for.")
+    teams = access.teams_of(user)
+    hits: dict[int, SearchHit] = {}
+    for v in keyword_versions(db, terms, teams):
+        hits[v.solution_id] = SearchHit(
+            solution_id=v.solution_id, version_id=v.id, title=v.title, team=v.solution.team,
+            snippet=snippet(v.body, terms), score=keyword_score(v, terms), match="keyword",
         )
-        hits.append(
-            SearchHit(
-                solution_id=v.solution_id, version_id=v.id, title=v.title, team=v.solution.team,
-                snippet=snippet(v.body, terms), score=score,
+    config: Settings = request.app.state.settings
+    if config.ai_enabled:
+        try:
+            matches = retrieve.find(db, q, teams, config, limit=20)
+        except ai_client.AiUnavailable:
+            response.headers["X-Search-Note"] = "meaning-unavailable"
+            matches = []
+        for m in matches:
+            if m.similarity < config.ai_search_min_similarity:
+                continue
+            hit = hits.get(m.solution_id)
+            if hit:
+                hit.match, hit.similarity = "both", m.similarity
+                continue
+            text = " ".join(m.text.split("\n", 1)[-1].split())  # without the title line
+            hits[m.solution_id] = SearchHit(
+                solution_id=m.solution_id, version_id=m.version_id, title=m.title, team=m.team,
+                snippet=text[:200] + ("…" if len(text) > 200 else ""), score=0,
+                match="meaning", similarity=m.similarity,
             )
-        )
-    return sorted(hits, key=lambda h: (-h.score, h.title.lower()))[:20]
+
+    def rank(hit: SearchHit):
+        return (-(hit.similarity or 0) - (0.3 if hit.match != "meaning" else 0) - hit.score / 100,
+                hit.title.lower())
+
+    return sorted(hits.values(), key=rank)[:20]

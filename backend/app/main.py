@@ -17,6 +17,8 @@ from app.db import database_is_up, make_engine
 from app.errors import error_response, install_error_handlers
 from app.knowledge import contacts as contacts_router
 from app.knowledge import router as knowledge_router
+from app.ai import router as ai_router
+from app.ai.worker import Worker
 from app.notifications import live
 from app.notifications import router as notifications_router
 from app.reports import router as reports_router
@@ -33,9 +35,15 @@ def create_app(config: Settings = settings) -> FastAPI:
         task = asyncio.create_task(
             live.run(app.state.hub, app.state.engine, config.notify_poll_seconds)
         )
+        # Reads approved solutions and writes complaint drafts in the background.
+        worker = Worker(app.state.engine, config) if config.ai_enabled and config.ai_worker else None
+        if worker:
+            worker.start()
         try:
             yield
         finally:
+            if worker:
+                worker.stop()
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -107,6 +115,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(reports_router.router)
     app.include_router(knowledge_router.router)
     app.include_router(contacts_router.router)
+    app.include_router(ai_router.router)
     return app
 
 

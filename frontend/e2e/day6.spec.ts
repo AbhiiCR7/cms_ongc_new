@@ -61,7 +61,8 @@ test('a new complaint reaches the support team live, and opening it marks it rea
   const other = await browser.newContext()
   const employee = await other.newPage()
   await signIn(employee, 'spicuser')
-  const id = await raise(employee, 'Omega', unique('Omega live'))
+  // CSSW: no approved solution fits, so no AI-draft notification comes as well (Day 8).
+  const id = await raise(employee, 'CSSW', unique('CSSW live'))
   await other.close()
 
   await expect(bell(page)).toHaveAccessibleName(`Notifications, ${before + 1} unread`)

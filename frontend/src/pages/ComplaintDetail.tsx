@@ -4,6 +4,8 @@ import { Download, FileText } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { useAuth } from '@/auth/context'
+import { AnswerCard } from '@/components/ai/AnswerCard'
+import { DraftPanel } from '@/components/ai/DraftPanel'
 import { FeedbackPanel } from '@/components/complaint/FeedbackPanel'
 import { HistoryList } from '@/components/complaint/HistoryList'
 import { ManagePanel } from '@/components/complaint/ManagePanel'
@@ -147,6 +149,8 @@ export function ComplaintDetail() {
         </dl>
       </Card>
 
+      <AnswerCard complaintId={complaint.id} version={complaint.version} />
+
       {complaint.can_confirm && (
         <FeedbackPanel
           complaint={complaint}
@@ -162,6 +166,17 @@ export function ComplaintDetail() {
         <h2 className="mb-2 text-lg font-semibold">Description</h2>
         <p className="whitespace-pre-wrap break-words">{complaint.description}</p>
       </Card>
+
+      {complaint.can_manage && (
+        <DraftPanel
+          complaint={complaint}
+          onSaved={saved}
+          onStale={() => {
+            load()
+            setNotice('Someone else changed this complaint a moment ago. Check it and try again.')
+          }}
+        />
+      )}
 
       {complaint.can_manage ? (
         <ManagePanel

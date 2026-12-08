@@ -56,10 +56,25 @@ class Settings(BaseSettings):
     # How often each server process looks for new live events to push (seconds).
     notify_poll_seconds: float = 1.0
 
+    # AI (Day 8). Everything that talks to Ollama is in app/ai/ai_client.py.
+    ai_enabled: bool = True
     ollama_url: str = "http://127.0.0.1:11434"
     llm_model: str = "llama3.1:8b"
     embed_model: str = "bge-m3"
+    ai_timeout_seconds: int = 240  # one reply on a CPU-only PC can take a minute or more
+    ai_keep_alive: str = "30m"  # keep the models in memory between requests
+    ai_max_parallel: int = 1  # replies written at the same time by one server process
+    # How close (0 to 1) a solution must be before the AI may answer from it.
+    # Measured 8 Dec 2026: right matches 0.63-0.70, unrelated questions 0.50 or less.
+    ai_min_similarity: float = 0.58
+    ai_search_min_similarity: float = 0.55  # lower bar for the search list
+    ai_worker: bool = True  # run the background worker in this process (tests drive it by hand)
+    ai_worker_seconds: float = 2.0  # how often the background worker looks for work
+    # Optional features (rule 13).
+    feature_suggestions: bool = True  # approved solutions shown while an employee types
+    feature_image_ocr: bool = True  # read text in complaint photos for the AI
     tesseract_cmd: str = "tesseract"
+    ocr_languages: str = "eng+hin"
 
     @property
     def database_url(self) -> URL:

@@ -30,14 +30,23 @@
 | 25 | 2026-12-07 | Restore means "start a new version and get it approved"; a retired solution stays hidden until then | Brief: restore by new reviewed version |
 | 26 | 2026-12-07 | Solutions have only the hardware and software teams (no "uncertain"); a writer works only in their own team; the super admin writes in both but cannot approve | Teams own their knowledge; decision 10 |
 | 27 | 2026-12-07 | Keyword search (every word) in Day 7; meaning-based search is Day 8 | Plan: Day 8 adds bge-m3 |
+| 28 | 2026-12-08 | Virus check of every upload with Windows Defender (`MALWARE_SCAN=defender`); flagged files refused and audited; uploads refused if the scanner cannot run | Found by testing: a virus file crashed the upload and a virus inside a PPTX was stored. Defender is already on the PC and works offline |
+| 29 | 2026-12-08 | New packages `pypdf 7.3`, `python-pptx 1.0.2` (+ `pillow`, `xlsxwriter`) to read solution documents for meaning search | Approved by the owner |
+| 30 | 2026-12-08 | The team admin approves (and may edit) the AI reply; approving resolves the complaint; the employee then answers "Is it fixed?" | Owner's answer; the reply is built only from solutions an approver already approved |
+| 31 | 2026-12-08 | Staff get an AI chat with sources; employees get self-help that shows approved solutions word for word, no AI text | Owner's answer; keeps rule 6 |
+| 32 | 2026-12-08 | AI drafts are written automatically in the background for every new complaint; staff can ask for a new one | Owner's answer |
+| 33 | 2026-12-08 | `AI_MIN_SIMILARITY = 0.58`: measured right matches 0.63-0.70 (Hindi too), unrelated 0.37-0.50 | Measured on this PC with bge-m3; re-check on Day 9 with more examples |
+| 34 | 2026-12-08 | No vector index (HNSW) in the pilot: an exact scan of a few thousand pieces takes milliseconds and never misses a result; add an index above about 50,000 pieces | Simpler and exact |
+| 35 | 2026-12-08 | The AI worker is one daemon thread per server process; jobs are claimed in the database (`SKIP LOCKED`) with a 10-minute lease | No extra software; stopping the server never waits for a slow reply |
+| 36 | 2026-12-08 | A reply must cite at least one given source, otherwise it is treated as "no answer" | A cheap check that the model used the sources (rule 7) |
 
 ## Open questions (blocking items marked)
 1. What status words does the existing CMS use? (SOLVED/UNSOLVED mapping to be documented.)
 2. What does CSSW stand for? ("Geotomo" now follows the brief.)
 3. ~~Report scope~~ Answered 7 Dec 2026: SPIC only (decision 14).
 4. Must old complaints be imported? Needs an authorised export.
-5. Chat may show an approved solution at once while new AI text waits for approval? Assumed yes.
-6. Approved malware scanner for uploads (production must fail closed without one).
+5. ~~Chat for employees~~ Answered 8 Dec 2026: self-help with approved text only (decision 31).
+6. Malware scanner: Windows Defender in the pilot (decision 28). Which scanner on Linux?
 7. Production server: OS, GPU, RAM, number of users; identity provider (LDAPS/SSO).
 8. Supported languages for the pilot (English, Hindi, Hinglish?) and data retention.
 9. May the second developer still join? Until confirmed: solo mode.

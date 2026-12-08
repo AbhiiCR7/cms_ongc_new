@@ -137,8 +137,40 @@ const TOPICS: Topic[] = [
     title: 'Search solutions',
     roles: [...STAFF, 'approver'],
     steps: [
-      'On Solutions, type words in Search approved solutions. Every word must appear.',
+      'On Solutions, type words or describe the problem in your own words (English or Hindi).',
+      'Results with the same words or the same meaning are shown, with how close each one is.',
       'Only approved, current solutions are found. Drafts, waiting, sent-back and retired ones never are.',
+    ],
+  },
+  {
+    id: 'ai-draft',
+    title: 'Check an AI draft reply',
+    roles: STAFF,
+    steps: [
+      'When a complaint arrives, the AI looks for approved solutions that fit and writes a draft reply. It appears in the AI draft reply box of the complaint.',
+      'Read it and the sources it names. Edit it if needed, then press Approve and send. The employee gets it and the complaint becomes Resolved.',
+      'The employee sees nothing until you approve. Reject a wrong draft with a reason, or press Write a new draft.',
+      'If no approved solution fits, the AI writes nothing and tells you so. Handle the complaint yourself.',
+    ],
+  },
+  {
+    id: 'assistant',
+    title: 'Ask the assistant',
+    roles: [...STAFF, 'approver'],
+    steps: [
+      'Open Search and type a question. The assistant answers only from approved solutions of your teams and names them.',
+      'If no approved solution fits, it says so instead of guessing.',
+      'On a computer without a graphics card an answer can take up to a minute.',
+    ],
+  },
+  {
+    id: 'self-help',
+    title: 'Find a solution yourself',
+    roles: ['employee'],
+    steps: [
+      'Open Search and describe the problem in your own words. Solutions approved by the support team are shown exactly as written.',
+      'While you describe a new issue, solutions that may already fix it can appear under the description.',
+      'Nothing fits? Press Raise an issue. When the team answers, the answer and any documents appear on your complaint.',
     ],
   },
 ]

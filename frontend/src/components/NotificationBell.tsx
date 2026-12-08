@@ -6,7 +6,7 @@ import { Bell } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { api, type Notice, type NoticeList } from '@/lib/api'
+import { api, LIVE_EVENT, type Notice, type NoticeList } from '@/lib/api'
 import { formatDate } from '@/lib/complaints'
 import { cn } from '@/lib/utils'
 
@@ -42,7 +42,9 @@ export function NotificationBell() {
       socket.onmessage = (event) => {
         refresh()
         try {
-          setToast(String(JSON.parse(event.data).message ?? ''))
+          const live = JSON.parse(event.data)
+          window.dispatchEvent(new CustomEvent(LIVE_EVENT, { detail: live }))
+          setToast(String(live.message ?? ''))
           window.clearTimeout(hide)
           hide = window.setTimeout(() => setToast(''), 6000)
         } catch {

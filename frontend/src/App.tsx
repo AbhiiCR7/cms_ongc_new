@@ -7,6 +7,7 @@ import { ComplaintDetail } from '@/pages/ComplaintDetail'
 import { EmployeeHome } from '@/pages/EmployeeHome'
 import { NewComplaint } from '@/pages/NewComplaint'
 import { Approvals } from '@/pages/Approvals'
+import { Assistant } from '@/pages/Assistant'
 import { ContactUs } from '@/pages/Contact'
 import { About, Docs } from '@/pages/Info'
 import { Queue } from '@/pages/Queue'
@@ -31,6 +32,7 @@ export function App() {
               <Route path="contact" element={<ContactUs />} />
               <Route path="about" element={<About />} />
               <Route path="docs" element={<Docs />} />
+              <Route path="assistant" element={<Assistant />} />
               {/* Any signed-in user may try; the backend decides who sees it. */}
               <Route path="complaints/:id" element={<ComplaintDetail />} />
               <Route element={<RequireRole roles={['employee']} />}>

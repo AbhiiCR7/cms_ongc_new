@@ -110,8 +110,8 @@ async function audit(page: Page): Promise<Problem[]> {
 }
 
 const PAGES: [string, string[]][] = [
-  ['spicuser', ['/home', '/new', '/profile', '/contact', '/about', '/docs']],
-  ['swadmin', ['/queue', '/report', '/solutions', '/solutions/new', '/docs']],
+  ['spicuser', ['/home', '/new', '/profile', '/contact', '/about', '/docs', '/assistant']],
+  ['swadmin', ['/queue', '/report', '/solutions', '/solutions/new', '/docs', '/assistant']],
   ['superadmin', ['/users', '/queue', '/contact']],
   ['approver', ['/approvals', '/solutions', '/docs']],
 ]
@@ -347,3 +347,71 @@ test('a screen reader is told when the page changes', async ({ page }) => {
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
 })
+
+// The AI screens with content (Day 8): a draft waiting for review, the employee's
+// answer, the assistant's reply and self-help results.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the AI draft, answer, assistant and self-help pass the checks (${theme} mode)`, async ({
+    page,
+    browser,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.addInitScript((t) => localStorage.setItem('theme', t), theme)
+    const headers = { 'X-Requested-With': 'smartdesk' }
+
+    // A live software solution about Omega (a topic the fake AI understands).
+    const other = await browser.newContext()
+    const staff = await other.newPage()
+    await staff.emulateMedia({ colorScheme: theme })
+    await staff.addInitScript((t) => localStorage.setItem('theme', t), theme)
+    await signIn(staff, 'swadmin')
+    const made = await staff.request.post('/api/v1/solutions', {
+      headers,
+      data: { title: `Omega licence ${theme}`, team: 'software', body: 'Restart the licence service.' },
+    })
+    const version = (await made.json()).versions[0].id
+    await staff.request.post(`/api/v1/versions/${version}/submit`, { headers })
+    const approver = await browser.newContext()
+    const reviewer = await approver.newPage()
+    await signIn(reviewer, 'approver')
+    await reviewer.request.post(`/api/v1/versions/${version}/approve`, { headers, data: { password: PASSWORD } })
+    await approver.close()
+
+    const found: Problem[] = []
+    const check = async (where: string, on: Page) =>
+      found.push(...(await audit(on)).map((p) => ({ ...p, where: `${where}: ${p.where}` })))
+
+    await signIn(page, 'spicuser')
+    await page.goto('/assistant')
+    await page.getByLabel('Describe your problem').fill('omega licence error')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('list', { name: 'Approved solutions' }).locator('summary').first().click()
+    await check('self-help', page)
+    await page.goto('/new')
+    await page.getByLabel('Issue type').selectOption({ label: 'Omega' })
+    await page.getByLabel('Describe the problem').fill('Omega shows a licence error at start')
+    await expect(page.getByRole('region', { name: 'Suggested solutions' })).toBeVisible({ timeout: 10_000 })
+    await check('suggestions', page)
+    await page.getByRole('button', { name: 'Submit complaint' }).click()
+    await expect(page).toHaveURL(/\/complaints\/\d+$/)
+    const id = page.url().split('/').pop()
+
+    await staff.goto(`/complaints/${id}`)
+    await expect(staff.getByLabel('Reply to the employee')).toBeVisible({ timeout: 15_000 })
+    await check('draft panel', staff)
+    await staff.getByRole('button', { name: 'Approve and send' }).click()
+    await expect(staff.getByText('The reply was sent to the employee')).toBeVisible()
+    await check('approved draft', staff)
+    await staff.goto('/assistant')
+    await staff.getByLabel('Your question').fill('omega licence problem')
+    await staff.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(staff.getByRole('list', { name: 'Sources for answer 1' })).toBeVisible({ timeout: 15_000 })
+    await check('assistant', staff)
+    await other.close()
+
+    await page.reload()
+    await expect(page.getByText('Answer from the support team')).toBeVisible()
+    await check('answer', page)
+    expect(found, JSON.stringify(found, null, 1)).toEqual([])
+  })
+}

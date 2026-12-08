@@ -120,7 +120,9 @@ class SearchHit(BaseModel):
     title: str
     team: str
     snippet: str
-    score: int
+    score: int  # keyword points (title words count 3, text words 1)
+    match: Literal["keyword", "meaning", "both"] = "keyword"
+    similarity: float | None = None  # meaning match, 0 to 1
 
 
 class ContactIn(Input):

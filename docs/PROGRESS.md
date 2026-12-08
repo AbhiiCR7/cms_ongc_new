@@ -1,5 +1,36 @@
 # Progress diary
 
+## Day 8: done (the AI), 8 Dec 2026, Windows only
+Branch `feat/day-08-ai` (from `feat/day-07-knowledge`).
+
+Built:
+- `backend/app/ai/ai_client.py`: the only file that talks to Ollama (a test enforces rule 9).
+- Meaning search (pgvector, bge-m3) over approved solutions and their PDF/DOCX/PPTX/TXT documents,
+  together with keyword search; keyword only when the AI is away. Migration 0008.
+- A background worker writes an AI draft for every new complaint with numbered sources.
+  No solution closer than 0.58: no draft, nothing invented (rule 7). Employee text is data (rule 8).
+- The team admin edits and approves the draft; only then the employee sees the answer and the
+  documents, and the complaint is resolved (rule 6). Reject and "write a new draft" too.
+- Employees: self-help search and suggestions while typing (approved text only, feature flag).
+  Staff: assistant chat with sources. OCR of photos (English, Hindi, feature flag).
+- API v0.8, DECISIONS 28-36, SECURITY, DESIGN. Packages pypdf and python-pptx (approved).
+
+Measured on this PC (CPU only): meaning search 0.4 s; a draft 10-20 s once the model is loaded.
+Right matches 0.63-0.72 (Hindi too), unrelated 0.37-0.50.
+
+Tests: **324 backend** (fake AI) + **7 real-model Checkpoint 2** (known, Hindi, 3 unknown,
+retired, injection) + **3 real Defender**; **76 browser**; lint and type check clean.
+Found and fixed: draft result could be thrown away (caught in review); tests silently used the
+real Ollama; steps lost their line breaks; blank chat page in new Chrome; skipped heading level;
+"server not responding" on new complaints (JSON null treated as broken); double notifications.
+
+Not tested: Edge, Firefox, Linux (skipped on instruction); real second device and Narrator
+(`docs/MANUAL_TESTS.md`); a large knowledge base and many users at once (Day 9).
+Cut: live typing of chat answers.
+Note: the PC went to sleep during one test run (1.4 h, 3 failures from "network suspended").
+Next: Day 9 hardening.
+
+
 ## After Day 7: the untested items, 8 Dec 2026
 - Real Word, Excel, PowerPoint and the Windows PDF engine open the uploaded files and both
   reports; every download is byte for byte the original.

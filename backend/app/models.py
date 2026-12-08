@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     UniqueConstraint,
     DateTime,
+    Float,
     ForeignKey,
     false,
     Identity,
@@ -21,6 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import UserDefinedType
 
 
 class Role(StrEnum):
@@ -62,6 +64,27 @@ class VersionStatus(StrEnum):
     SUPERSEDED = "superseded"  # an older approved version, replaced by a newer one
 
 
+class IndexState(StrEnum):
+    """Is an approved version ready for meaning search? (Day 8)"""
+
+    WAITING = "waiting"  # approved, not yet read by the AI
+    WORKING = "working"  # being read now
+    DONE = "done"
+    FAILED = "failed"  # could not be read; keyword search still finds it
+
+
+class DraftStatus(StrEnum):
+    """An AI-written reply to a complaint (Day 8). Only staff see it until approved."""
+
+    GENERATING = "generating"  # waiting for, or being written by, the AI
+    PENDING = "pending"  # written; a team admin must approve, edit or reject it
+    NO_MATCH = "no_match"  # no approved solution fits: nothing was invented
+    FAILED = "failed"  # the AI could not be reached
+    APPROVED = "approved"  # sent to the employee
+    REJECTED = "rejected"
+    REPLACED = "replaced"  # a newer draft was asked for
+
+
 class Priority(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
@@ -71,6 +94,33 @@ class Priority(StrEnum):
 def one_of(column: str, values: type[StrEnum]) -> str:
     allowed = ", ".join(f"'{v.value}'" for v in values)
     return f"{column} IN ({allowed})"
+
+
+class Vector(UserDefinedType):
+    """pgvector column: a list of numbers that describes the meaning of a text."""
+
+    cache_ok = True
+
+    def __init__(self, dimensions: int):
+        self.dimensions = dimensions
+
+    def get_col_spec(self, **_) -> str:
+        return f"vector({self.dimensions})"
+
+    def bind_processor(self, dialect):
+        def to_text(value):
+            return None if value is None else "[" + ",".join(f"{float(x):.7g}" for x in value) + "]"
+
+        return to_text
+
+    def result_processor(self, dialect, coltype):
+        def to_list(value):
+            return None if value is None else [float(x) for x in value.strip("[]").split(",")]
+
+        return to_list
+
+
+EMBED_DIMENSIONS = 1024  # bge-m3. Another embedding model needs a migration.
 
 
 class Base(DeclarativeBase):
@@ -349,6 +399,9 @@ class SolutionVersion(Base):
             "uq_solution_versions_approved", "solution_id", unique=True,
             postgresql_where=text("status = 'approved'"),
         ),
+        CheckConstraint(
+            "index_state IS NULL OR " + one_of("index_state", IndexState), name="index_state"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
@@ -363,6 +416,10 @@ class SolutionVersion(Base):
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    # Meaning search (Day 8). Set to "waiting" when the version is approved.
+    index_state: Mapped[str | None] = mapped_column(String(10))
+    index_not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    index_error: Mapped[str | None] = mapped_column(String(300))
 
     solution: Mapped[Solution] = relationship(back_populates="versions")
     author: Mapped[User] = relationship(foreign_keys=[author_id])
@@ -402,3 +459,61 @@ class Contact(Base):
     email: Mapped[str | None] = mapped_column(String(120))
     phone: Mapped[str | None] = mapped_column(String(40))
     sort_order: Mapped[int] = mapped_column(server_default="0")
+
+
+class SolutionChunk(Base):
+    """A piece of an approved version (its text or one of its documents) with the
+    meaning vector used by meaning search. Search also checks that the version is
+    still approved and the solution active, so old pieces can never be found."""
+
+    __tablename__ = "solution_chunks"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    version_id: Mapped[int] = mapped_column(
+        ForeignKey("solution_versions.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int]
+    source: Mapped[str] = mapped_column(String(255))  # "Solution text" or a document name
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIMENSIONS))
+
+    version: Mapped[SolutionVersion] = relationship()
+
+
+class AiDraft(Base):
+    """A reply the AI wrote from approved solutions. The employee sees it only after a
+    team admin approves it (and then the approved, possibly edited, text)."""
+
+    __tablename__ = "ai_drafts"
+    __table_args__ = (
+        CheckConstraint(one_of("status", DraftStatus), name="status"),
+        # One draft at a time is being written or waiting for review.
+        Index(
+            "uq_ai_drafts_open", "complaint_id", unique=True,
+            postgresql_where=text("status IN ('generating', 'pending')"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    complaint_id: Mapped[int] = mapped_column(ForeignKey("complaints.id"), index=True)
+    status: Mapped[str] = mapped_column(
+        String(12), server_default=DraftStatus.GENERATING.value
+    )
+    requested_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # None: automatic
+    created_at: Mapped[datetime] = timestamp()
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # retry / lease
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    text: Mapped[str | None] = mapped_column(Text)  # what the AI wrote
+    sources: Mapped[list | None] = mapped_column(JSONB)  # solutions it was given
+    best_score: Mapped[float | None] = mapped_column(Float)
+    model: Mapped[str | None] = mapped_column(String(50))
+    note: Mapped[str | None] = mapped_column(String(300))  # why no answer / what failed
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    final_text: Mapped[str | None] = mapped_column(Text)  # what the employee receives
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+
+    complaint: Mapped[Complaint] = relationship()
+    requested_by: Mapped[User | None] = relationship(foreign_keys=[requested_by_id])
+    reviewed_by: Mapped[User | None] = relationship(foreign_keys=[reviewed_by_id])

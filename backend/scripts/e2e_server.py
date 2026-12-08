@@ -2,8 +2,11 @@
 
 It wipes and recreates the database "smartdesk_e2e", adds the fake users and
 serves on port 8001. Your normal database and upload folder are never touched.
+The AI is the predictable fake from tests/fake_ai.py (fast, no Ollama needed);
+set E2E_REAL_AI=1 to use the real models instead.
 """
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -16,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.main import create_app
 from scripts.seed import seed
+from tests.fake_ai import FakeAi
 
 E2E_DB = "smartdesk_e2e"
 E2E_PASSWORD = "E2e-password-123"  # only for the throwaway test database
@@ -30,7 +34,11 @@ def main() -> None:
 
     # Test uploads go to a throwaway folder, never the real upload folder.
     uploads = Path(tempfile.mkdtemp(prefix="smartdesk-e2e-uploads-"))
-    config = Settings(postgres_db=E2E_DB, cookie_secure=False, upload_dir=uploads)
+    config = Settings(
+        postgres_db=E2E_DB, cookie_secure=False, upload_dir=uploads, ai_worker_seconds=0.3
+    )
+    if os.environ.get("E2E_REAL_AI") != "1":
+        FakeAi().install_for_good()
     alembic = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     alembic.attributes["database_url"] = config.database_url
     command.upgrade(alembic, "head")

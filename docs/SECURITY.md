@@ -14,6 +14,11 @@
 | Approve or send back | - | - | - | `solutions.approve`, never own | - (no bypass) |
 | Retire a solution | - | `solutions.retire`, own team | `solutions.retire`, own team | - | `solutions.retire` |
 | Edit Contact Us | - | - | - | - | `contacts.manage` |
+| See and approve AI drafts (Day 8) | - | own team | own team | - | all |
+| Ask the staff assistant | - | own team's knowledge | own team's knowledge | both teams | both teams |
+| Self-help (approved text only) | yes | yes | yes | yes | yes |
+| Read the approved answer of a complaint | own complaints | own team | own team | - | all |
+| AI status | - | - | - | - | yes |
 
 The table rows for users, teams and solutions come from `role_permissions`.
 Complaint access is decided in `backend/app/complaints/access.py`.
@@ -44,11 +49,19 @@ Complaint access is decided in `backend/app/complaints/access.py`.
 - Solution documents: PDF, DOCX, PPTX, TXT only, content checked, random stored names, downloads
   as attachment with `nosniff`, visibility same as the version, every download audited.
 
+- AI (Day 8): only `ai_client.py` talks to Ollama (a test checks this). Ollama runs on this PC.
+  Only approved versions of active solutions are ever used (checked in every query). Employee
+  text and file text are data in marked blocks; `<` and `>` in them are replaced so they cannot
+  close a block. A reply must cite a given source. Nothing reaches an employee before a team
+  admin approves it; drafts answer 403 to employees. Answer documents only while the solution
+  is active. Chat for staff only, their own teams only.
+
 ## Known gaps (not yet done)
 - Virus scanning uses Windows Defender only (`MALWARE_SCAN=defender`). With `off`, or on Linux (parked), uploads are not scanned; production must not run like that. Files uploaded before 8 Dec 2026 were not rescanned.
 - Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet.
 - Password-protected or unusual containers may hide content from the scanner; a clean scan is not a guarantee.
-- Solution text is shown as plain text, never as HTML; documents are not opened or converted on the server yet (Day 8 will, in a parser with limits).
+- Documents are read on the server (pypdf, python-docx, python-pptx, Tesseract) with page, size and time limits, but not in a separate sandbox process. A hostile PDF could make the worker slow.
+- Prompt injection is reduced, not impossible: the human approval of every reply is the real safeguard. The chat answer goes to staff without approval (staff only).
 - Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
 - Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).
 - HTTPS and the offline install are not tested yet (Day 10).
