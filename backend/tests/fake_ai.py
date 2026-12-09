@@ -23,6 +23,7 @@ TOPICS = {
     "password": 3, "login": 3, "locked": 3,
     "omega": 4, "licence": 4, "license": 4,
     "monitor": 5, "screen": 5, "display": 5,
+    "keyboard": 6, "keys": 6,  # used only by frontend/e2e/acceptance.spec.ts (Day 10)
 }
 
 

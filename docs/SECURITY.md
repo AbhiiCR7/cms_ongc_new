@@ -71,6 +71,20 @@ Complaint access is decided in `backend/app/complaints/access.py`.
 - Backup and restore on Windows: `deploy\backup.ps1`, `deploy\restore.ps1` (checksums checked;
   refuses to overwrite live data without `-Force`; tested 8 Dec 2026, see PROGRESS).
 
+- Day 10, Windows pilot PC: the backend serves the website over HTTPS (`--ssl-certfile`), with
+  `COOKIE_SECURE=true` and the same headers as the Nginx set-up on every response:
+  Content-Security-Policy (`default-src 'self'`, no outside scripts, `frame-ancestors 'none'`),
+  X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy no-referrer,
+  Permissions-Policy (no camera, microphone, location), HSTS. No server banner. Files are only
+  served from inside the website folder (tested with `../` tricks). Unknown `/api/` paths stay JSON 404.
+- Offline install: every bundle file is checked against SHA-256 before installing; `.env` gets a
+  random 48-character database password and its permissions are limited to the account and
+  administrators; the database port listens on 127.0.0.1 only; the firewall rule opens only the
+  HTTPS port, only for domain and private networks.
+- First super admin by `scripts.create_admin` (password typed twice, hidden, Argon2id, audited);
+  refused once a super admin exists.
+- Browser test: during the whole acceptance story no request went outside the app's own address.
+
 ## Known gaps (not yet done)
 - Virus scanning uses Windows Defender only (`MALWARE_SCAN=defender`). With `off`, or on Linux (parked), uploads are not scanned; production must not run like that. Files uploaded before 8 Dec 2026 were not rescanned.
 - Step-up covers approve and retire only. Reject, user management and role changes do not ask again yet
@@ -85,5 +99,6 @@ Complaint access is decided in `backend/app/complaints/access.py`.
 - Prompt injection is reduced, not impossible: the human approval of every reply is the real safeguard. The chat answer goes to staff without approval (staff only).
 - Report scope is by role and department text (`SPIC`), not by team membership (decision 11).
 - Live events are not tested with several server machines (one machine, several processes: tested by design, not by load).
-- HTTPS and the offline install are not tested yet (Day 10).
+- HTTPS is tested with a test certificate only (Day 10); the real IT certificate and the real office network are not tested.
+- One PC runs everything: no second server. The `.env` file holds the database password in plain text (readable only by the SmartDesk account and administrators).
 - Load tested with 50 people at once on one Windows PC only (Day 9); not on the real server.

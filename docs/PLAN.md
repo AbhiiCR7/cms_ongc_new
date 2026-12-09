@@ -17,7 +17,7 @@ Detailed explanations are in `SmartDesk_AI_10_Day_Plan.docx`.
 | 7 | **Done 7 Dec 2026.** Solutions and knowledge: versions, independent approval, retire/restore, document files; Contact Us, About, Docs | Knowledge base, editor, approver screens, contact/about/docs | Self-approval refused; retired never searchable |
 | 8 | **Done 8 Dec 2026.** **AI**: one adapter file, bge-m3, keyword + meaning search, OCR, drafts with sources, human review, chat (text) | Chat screen, AI side panel, source cards | **Checkpoint 2**: known, unknown, retired, injection tests |
 | 9 | **Done 8 Dec 2026.** Hardening: security review, accessibility (axe), load, backup and restore, AI evaluation (Edge/Firefox skipped on instruction) | Full Playwright run, UI states | No open critical or high bugs |
-| 10 | Offline install, release branch, UAT, handover | Production build, LAN test, demo | Works with internet disconnected |
+| 10 | **Done 9 Dec 2026.** Offline Windows install (bundle, install, start at sign-in, HTTPS), release branch `release/1.0`, acceptance tests, UAT checklist, handover | Production build, LAN test, demo | Works with internet disconnected |
 
 ## Added on Day 2 (from the existing system)
 Complaint columns, issue types, Word report with start and end date, chat assistant.
@@ -31,15 +31,16 @@ Company domain login (LDAPS), photo vision model, similar-complaint alert, SLA a
 escalation, solution review dates, QR device details, verified Hindi search.
 
 ## Final acceptance tests
-- [ ] 1. Super admin creates employee, both admins and approver
-- [ ] 2. Employee raises a hardware issue with photo and PDF
-- [ ] 3. Hardware admin gets a live notification and opens the files
-- [ ] 4. Admin resolves it; employee gets "issue resolved"
-- [ ] 5. Author cannot approve own solution; approver can
-- [ ] 6. Second employee describes the same problem differently; a draft appears
-- [ ] 7. Admin approves; employee reads it and downloads the document
-- [ ] 8. "No" on "Did this solve it?" reopens the ticket
-- [ ] 9. Unknown issue produces no invented answer
-- [ ] 10. Employees cannot reach others' tickets or files
-- [ ] 11. Everything works with the internet disconnected
-- [ ] 12. Backup restores successfully
+Automatic: `frontend/e2e/acceptance.spec.ts` (tests 1-11, in both browser set-ups). On the office PC: `docs/UAT_CHECKLIST.md`.
+- [x] 1. Super admin creates employee, both admins and approver
+- [x] 2. Employee raises a hardware issue with photo and PDF
+- [x] 3. Hardware admin gets a live notification and opens the files
+- [x] 4. Admin resolves it; employee gets "issue resolved"
+- [x] 5. Author cannot approve own solution; approver can
+- [x] 6. Second employee describes the same problem differently; a draft appears
+- [x] 7. Admin approves; employee reads it and downloads the document
+- [x] 8. "No" on "Did this solve it?" reopens the ticket
+- [x] 9. Unknown issue produces no invented answer
+- [x] 10. Employees cannot reach others' tickets or files
+- [ ] 11. Everything works with the internet disconnected (automatic part passed: no outside requests; the unplugged test is for the owner, `docs/UAT_CHECKLIST.md` part A)
+- [x] 12. Backup restores successfully (drill repeated 9 Dec 2026)

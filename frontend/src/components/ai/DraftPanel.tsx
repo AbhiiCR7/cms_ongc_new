@@ -1,7 +1,7 @@
 // The AI side panel for support staff (Day 8). The AI writes a reply from approved
 // solutions only; the employee sees nothing until a team admin approves it here.
 import { Bot, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { SourceList } from '@/components/ai/SourceList'
 import { Empty, ErrorMessage, Loading, Success } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,7 @@ export function DraftPanel({ complaint, onSaved, onStale }: Props) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
+  const shown = useRef('') // which draft (id:status) the reply box was filled from
   const open = !['RESOLVED', 'CLOSED'].includes(complaint.status)
 
   const load = useCallback(() => setReload((n) => n + 1), [])
@@ -47,7 +48,13 @@ export function DraftPanel({ complaint, onSaved, onStale }: Props) {
       (result) => {
         if (!current) return
         setDraft(result)
-        setText(result?.text ?? '')
+        // Replace the reply box only when the draft itself changed (new draft or new
+        // status). A repeated live event must never wipe what the admin is typing (Day 10).
+        const key = result ? `${result.id}:${result.status}` : ''
+        if (key !== shown.current) {
+          shown.current = key
+          setText(result?.text ?? '')
+        }
         setProblem('')
       },
       (error) => current && setProblem(messageOf(error)),

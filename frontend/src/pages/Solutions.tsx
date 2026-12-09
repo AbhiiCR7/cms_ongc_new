@@ -54,12 +54,18 @@ export function Solutions() {
     }
   }, [key])
 
+  // From the latest filters, so two quick changes never lose the first (as in Queue.tsx).
   function change(name: string, value: string) {
-    const next = new URLSearchParams(params)
-    if (value) next.set(name, value)
-    else next.delete(name)
-    next.delete('page')
-    setParams(next, { replace: true })
+    setParams(
+      (latest) => {
+        const next = new URLSearchParams(latest)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
   }
 
   async function search(event: FormEvent) {

@@ -24,6 +24,7 @@ from app.notifications import router as notifications_router
 from app.reports import router as reports_router
 from app.users import router as users_router
 from app.users import teams as teams_router
+from app.web import add_security_headers, install_website
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -69,6 +70,8 @@ def create_app(config: Settings = settings) -> FastAPI:
         request.state.request_id = uuid.uuid4().hex[:16]
         response = await guard(request, call_next)
         response.headers["X-Request-ID"] = request.state.request_id
+        if config.web_dist:
+            add_security_headers(request, response)
         return response
 
     async def guard(request: Request, call_next):
@@ -116,6 +119,8 @@ def create_app(config: Settings = settings) -> FastAPI:
     app.include_router(knowledge_router.router)
     app.include_router(contacts_router.router)
     app.include_router(ai_router.router)
+    if config.web_dist:  # last: it answers every path the API does not
+        install_website(app, config.web_dist_path)
     return app
 
 

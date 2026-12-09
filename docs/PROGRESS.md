@@ -9,8 +9,10 @@ as test questions, not as knowledge.
 Result: 8 of 11 test questions answered from the right topic; "book a meeting room" refused.
 Fixed (with tests): a reply of only "[2]" is no answer; the same topic filed for both teams is one
 source; the chat copies all steps of the matching topic; the title is given once to the model.
-Still seen: the model can drop a safety line (laptop smoke warning); FAQ answers start with "A.";
-the escalation table matches weakly. Tests: 337 backend passed.
+Still seen: the model can drop a safety line (laptop smoke warning). Tests: 337 backend passed.
+Fixed on 9 Dec (data only, through new approved versions): the FAQ answers no longer start with
+"A."; the escalation table is also filed as six small "Which team handles ...?" solutions (one per
+category, both teams), so "who handles a printer problem?" now finds the right row.
 
 ## Day 9: done (hardening), 8 Dec 2026, Windows only
 Branch `feat/day-09-hardening` (from `feat/day-08-ai`).

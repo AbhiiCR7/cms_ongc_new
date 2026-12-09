@@ -62,12 +62,19 @@ export function Queue() {
   }, [key, datesWrong])
 
   // Changing a filter starts again at page 1. replace: no Back-button clutter.
+  // From the latest filters, not this render's copy: two quick changes (From date, then
+  // To date) must not lose the first one (seen in the Day 10 release test run).
   function change(name: string, value: string) {
-    const next = new URLSearchParams(params)
-    if (value) next.set(name, value)
-    else next.delete(name)
-    next.delete('page')
-    setParams(next, { replace: true })
+    setParams(
+      (latest) => {
+        const next = new URLSearchParams(latest)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
   }
 
   function search(event: FormEvent) {

@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -83,6 +83,19 @@ class Settings(BaseSettings):
     extract_timeout_seconds: float = 60
     # Day 9: complaints one person may raise per hour (each one queues AI work). 0 = no limit.
     complaints_per_hour: int = 20
+    # Day 10: the built website (frontend/dist) served by this backend on the office PC.
+    # Empty = off (in development the Vite server shows the website). Relative = from the
+    # project folder.
+    web_dist: Path | None = None
+
+    @field_validator("web_dist", mode="before")
+    @classmethod
+    def empty_is_off(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def web_dist_path(self) -> Path:
+        return (PROJECT_ROOT / self.web_dist).resolve() if self.web_dist else PROJECT_ROOT
 
     @property
     def database_url(self) -> URL:

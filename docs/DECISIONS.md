@@ -45,6 +45,11 @@
 | 40 | 2026-12-08 | Step-up for reject and user management postponed (cut on Day 9) | Plan's cut order; user management is super admin only and cookies are HTTP-only and SameSite=Strict |
 | 41 | 2026-12-08 | Windows backup = `pg_dump -Fc` written inside the container and copied out, uploads as zip, SHA-256 list | PowerShell pipes damage binary data; the checksum list catches a damaged copy |
 | 42 | 2026-12-08 | At most 4 searches wait for a meaning vector at once, for 3 s (`AI_MAX_PARALLEL_EMBED`, `AI_EMBED_WAIT_SECONDS`), then keywords; background jobs and staff chat wait longer | Day 9 load test: waiting searches held the server's threads and slowed every page (7.7 s worst, now 1.8 s) |
+| 43 | 2026-12-09 | Windows pilot: the backend serves the built website itself (`WEB_DIST`) on one HTTPS address (uvicorn with the certificate), with the Nginx security headers; no Nginx and no app containers on Windows | One program, one address, fewer parts to install offline; Docker only for the database |
+| 44 | 2026-12-09 | Offline install = a bundle folder: source of the last commit, built website, Windows wheels for Python 3.13, `docker save` of the database image, optional Ollama models, `SHA256SUMS.txt`; installers are copied in by hand | Nothing is downloaded on the office PC; damaged copies are caught |
+| 45 | 2026-12-09 | Start at sign-in with a Task Scheduler task (not a Windows service) | Docker Desktop only runs inside a signed-in session anyway |
+| 46 | 2026-12-09 | First super admin from `scripts.create_admin` (refused once one exists); the demo seed only with `-DemoUsers` | No shared demo password on the pilot PC |
+| 47 | 2026-12-09 | Release kept on branch `release/1.0`: not merged to `main`, no tag (owner's instruction) | Owner decides the merge after the user acceptance check |
 
 ## Open questions (blocking items marked)
 1. What status words does the existing CMS use? (SOLVED/UNSOLVED mapping to be documented.)

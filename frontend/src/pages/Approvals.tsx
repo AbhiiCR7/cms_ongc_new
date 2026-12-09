@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Empty, ErrorMessage, Loading } from '@/components/states'
 import { Card } from '@/components/ui/card'
-import { api, messageOf, type ReviewRow } from '@/lib/api'
+import { api, LIVE_EVENT, messageOf, type LiveEvent, type ReviewRow } from '@/lib/api'
 import { formatDate } from '@/lib/complaints'
 import { SOLUTION_TEAMS } from '@/lib/knowledge'
 
@@ -22,6 +22,15 @@ export function Approvals() {
       current = false
     }
   }, [reload])
+
+  // A version sent for approval while this page is open appears without a reload (Day 10).
+  useEffect(() => {
+    const onLive = (event: Event) => {
+      if ((event as CustomEvent<LiveEvent>).detail?.solution_id) setReload((n) => n + 1)
+    }
+    window.addEventListener(LIVE_EVENT, onLive)
+    return () => window.removeEventListener(LIVE_EVENT, onLive)
+  }, [])
 
   return (
     <>
