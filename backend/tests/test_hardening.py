@@ -133,3 +133,25 @@ def test_a_new_chat_question_is_not_answered_from_the_previous_topic(people, wor
 
     assert ask("how do I book a meeting room for tomorrow?")["found"] is False
     assert ask("and on Windows 11?")["found"] is True  # a short follow-up keeps the topic
+
+
+def test_a_reply_that_is_only_a_source_number_is_not_an_answer():
+    """Found with the sample handbook (9 Dec 2026): the model replied just "[2]"."""
+    assert drafts.check_reply("[2]", 2) == (None, [])
+    assert drafts.check_reply("See [1].", 1) == (None, [])
+    assert drafts.check_reply("Use the reset page [1].", 1)[1] == [1]
+
+
+def test_the_same_text_filed_for_both_teams_is_one_source(people, work):  # noqa: F811
+    """Found with the sample handbook: general topics are filed for both teams, and the
+    super admin saw the same source twice."""
+    from tests.test_knowledge import published
+
+    topic = {"title": "Printer priority levels", "body": "Printer P1 Critical: many users affected."}
+    published(people, "hardware", **topic)
+    published(people, "software", author="sw", **topic)
+    work()
+    answer = people["boss"].post("/api/v1/chat", json={"messages": [
+        {"role": "user", "content": "what does priority P1 mean for my printer?"}]}).json()
+    titles = [s["title"] for s in answer["sources"]]
+    assert titles == ["Printer priority levels"]  # found, and only once

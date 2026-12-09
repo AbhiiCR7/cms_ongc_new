@@ -46,12 +46,24 @@ Follow these rules exactly:
    with at most one short opening line. Do not sign the message."""
 
 NO_ANSWER = "NO_ANSWER"
+MIN_WORDS = 3  # a usable reply has at least this many words besides the [n] marks
 CITATION = re.compile(r"\[(\d{1,2})\]")
 
 
 def as_data(value: str) -> str:
     """Text from the employee cannot close or fake our marked blocks."""
     return value.replace("<", "‹").replace(">", "›").strip()
+
+
+def numbered(sources: list[Match]) -> str:
+    """The sources for a prompt: [n] title, then the text. Each stored piece starts with the
+    title already; it is given once only, or the model copies it twice (9 Dec 2026)."""
+    parts = []
+    for n, m in enumerate(sources, 1):
+        first, _, rest = m.text.partition("\n")
+        body = rest if first.strip() == m.title.strip() else m.text
+        parts.append(f"[{n}] {as_data(m.title)}\n{as_data(body)}")
+    return "\n\n".join(parts)
 
 
 def teams_for(complaint: Complaint) -> set[str]:
@@ -70,11 +82,8 @@ def attachment_text(complaint: Complaint, config: Settings) -> str:
 
 
 def build_prompt(description: str, files: str, sources: list[Match]) -> str:
-    numbered = "\n\n".join(
-        f"[{n}] {as_data(m.title)}\n{as_data(m.text)}" for n, m in enumerate(sources, 1)
-    )
     return (
-        f"<sources>\n{numbered}\n</sources>\n\n"
+        f"<sources>\n{numbered(sources)}\n</sources>\n\n"
         f"<complaint>\n{as_data(description)}\n</complaint>\n\n"
         f"<attachments>\n{as_data(files) or '(none)'}\n</attachments>\n\n"
         "Write the reply to the employee now, following the rules."
@@ -88,6 +97,8 @@ def check_reply(reply: str, count: int) -> tuple[str | None, list[int]]:
     cited = sorted({int(n) for n in CITATION.findall(reply) if 1 <= int(n) <= count})
     if not cited:
         return None, []  # an answer that names no source is not grounded
+    if len(CITATION.sub(" ", reply).split()) < MIN_WORDS:
+        return None, []  # only "[2]" and no words: nothing to send (found 9 Dec 2026)
     cleaned = CITATION.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= count else "", reply)
     # as_data() turned < and > into ‹ and › in the prompt; the model copies them. Put the
     # real signs back so "File > Options" reads as approved. (Safe: the reply is plain

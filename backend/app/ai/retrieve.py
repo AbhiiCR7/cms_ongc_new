@@ -56,8 +56,10 @@ def find(
         .limit(limit * 8)
     ).all()
     best: dict[int, Match] = {}
+    seen: set[tuple[str, str]] = set()  # the same text filed for both teams counts once
     for chunk, version, solution, similarity in rows:
-        if solution.id not in best:
+        if solution.id not in best and (version.title, chunk.text) not in seen:
+            seen.add((version.title, chunk.text))
             best[solution.id] = Match(
                 solution.id, version.id, version.title, solution.team, chunk.source,
                 chunk.text, round(float(similarity), 4),

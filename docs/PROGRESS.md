@@ -1,5 +1,17 @@
 # Progress diary
 
+## After Day 9: sample handbook in the knowledge base, 9 Dec 2026
+The owner's fictional "SmartDesk Sample Knowledge Base Handbook" (PDF) was loaded into the local
+database as 30 small topics (46 approved solutions; general topics for both teams), word for word,
+through the normal write-submit-approve flow. A first try with whole sections as single solutions
+matched badly (3 of 10 questions); those 9 are retired. Its sample tickets SD-1001..1006 were used
+as test questions, not as knowledge.
+Result: 8 of 11 test questions answered from the right topic; "book a meeting room" refused.
+Fixed (with tests): a reply of only "[2]" is no answer; the same topic filed for both teams is one
+source; the chat copies all steps of the matching topic; the title is given once to the model.
+Still seen: the model can drop a safety line (laptop smoke warning); FAQ answers start with "A.";
+the escalation table matches weakly. Tests: 337 backend passed.
+
 ## Day 9: done (hardening), 8 Dec 2026, Windows only
 Branch `feat/day-09-hardening` (from `feat/day-08-ai`).
 
