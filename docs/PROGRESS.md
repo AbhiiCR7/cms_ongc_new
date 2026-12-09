@@ -1,5 +1,21 @@
 # Progress diary
 
+## Day 10: done (release 1.0), 9 Dec 2026, Windows only
+Branch `release/1.0`, pushed; not merged to `main`, no tag (owner's instruction). Details and test
+evidence: `docs/daily/DAY-10.md`.
+- One HTTPS address: the backend serves the built website with the security headers (`WEB_DIST`).
+- Offline Windows install: bundle (code, website, 49 wheels, database image, optional models,
+  checksums), `install.ps1`, start at sign-in, stop, test certificate. Trial install from the
+  bundle into a separate folder worked end to end.
+- First super admin: `scripts.create_admin`.
+- Acceptance tests 1-11 automatic in the browser (both set-ups); test 12 drill repeated (identical copy).
+- Fixed: Approvals list live; admin's edited AI reply no longer overwritten by a live event; quick
+  filter changes no longer lost; leftover server worker processes after a stop.
+- Tests: 348 backend passed (10 skipped); 90 browser passed in the development set-up and 90 in
+  the release set-up; lint and type check clean.
+- Left for the owner: install on the office PC, IT certificate, `docs/UAT_CHECKLIST.md`
+  (incl. the unplugged-internet test), merge decision.
+
 ## After Day 9: sample handbook in the knowledge base, 9 Dec 2026
 The owner's fictional "SmartDesk Sample Knowledge Base Handbook" (PDF) was loaded into the local
 database as 30 small topics (46 approved solutions; general topics for both teams), word for word,

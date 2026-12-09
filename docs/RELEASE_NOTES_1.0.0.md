@@ -30,6 +30,8 @@ Runs on one Windows PC on the office network, without internet.
   sign-in), `make-cert.ps1` (test certificate).
 - `scripts.create_admin`: the first super admin with their own password (no shared demo password).
 - The Approvals list updates live when a solution is sent for approval.
+- Fixed: a late live event could put the AI's text back over an admin's edited reply.
+- Fixed: two quick filter changes (From date, then To date) could lose the first one.
 - Browser tests for the 12 final acceptance tests (`e2e/acceptance.spec.ts`), and the whole
   browser suite in the release setup (`npm run e2e:release`: HTTPS, secure cookies, one address).
 - Docs: `INSTALL_WINDOWS.md`, `HANDOVER.md`, `UAT_CHECKLIST.md`.
